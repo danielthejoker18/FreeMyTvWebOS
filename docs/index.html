@@ -1689,6 +1689,8 @@
             var nodes = document.body.querySelectorAll('*');
             for (var i = 0; i < nodes.length; i++) {
                 var el = nodes[i];
+                // Older webOS engines expose dataset only on HTML elements.
+                if (!el.dataset) continue;
                 if (el.tagName === 'SCRIPT' || I18N_SKIP_IDS[el.id] || el.children.length > 0) continue;
                 if (el.dataset.en === undefined) {
                     var text = el.textContent.replace(/^\s+|\s+$/g, '');
