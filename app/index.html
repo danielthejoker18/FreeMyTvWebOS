@@ -952,6 +952,30 @@
             color: rgba(255, 255, 255, 0.4);
             margin-top: 6px;
         }
+
+        /* --- Remote color-key hints (red/green/yellow/blue open the first four tiles) --- */
+        .color-key {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+        }
+        .color-key.ck-red { background: #ff453a; }
+        .color-key.ck-green { background: #30d158; }
+        .color-key.ck-yellow { background: #ffd60a; }
+        .color-key.ck-blue { background: #0a84ff; }
+
+        /* --- Continue watching shortcuts --- */
+        .continue-row {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
+            margin-right: 12px;
+        }
+        .continue-row .header-btn { white-space: nowrap; }
     </style>
     <script>
         // CSS custom properties need Chromium 49+; webOS 3.x ships Chromium 38.
@@ -1064,6 +1088,10 @@
             <div class="shelf-top-bar">
                 <div class="shelf-header">Favorite Apps</div>
                 <div class="shelf-hint" id="shelfCountHint" aria-live="polite">Instant Native Launch</div>
+                <div class="continue-row" id="continueRow">
+                    <button class="header-btn nav-item" id="continueAppBtn" data-tag="Continue watching" hidden></button>
+                    <button class="header-btn nav-item" id="continueHdmiBtn" data-tag="Continue watching" hidden></button>
+                </div>
                 <button class="header-btn nav-item" id="reorderShelfBtn" data-title="Reorder tiles" data-desc="Rearrange your apps right here on the shelf.">Reorder</button>
                 <div class="shelf-edit-actions" id="shelfEditActions" hidden>
                     <button class="header-btn nav-item" id="saveShelfOrder" data-title="Save tile order">Done</button>
@@ -1664,6 +1692,40 @@
                 'Defaults restored': 'Valeurs par défaut rétablies', 'Saved & Applied!': 'Enregistré et appliqué !'
             }
         };
+        // Features add their strings with addStrings(); every language must get the same keys
+        // (scripts/browser_test.py compares the key sets).
+        function addStrings(table) {
+            for (var lang in table) {
+                if (!Object.prototype.hasOwnProperty.call(table, lang) || !I18N[lang]) continue;
+                for (var k in table[lang]) {
+                    if (Object.prototype.hasOwnProperty.call(table[lang], k)) I18N[lang][k] = table[lang][k];
+                }
+            }
+        }
+
+        addStrings({
+            pt: {
+                'Continue watching': 'Continuar assistindo', 'Open the last app you used again.': 'Abre de novo o último app que você usou.',
+                'Switch back to the last HDMI input you used.': 'Volta para a última entrada HDMI que você usou.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Botões coloridos: vermelho, verde, amarelo e azul abrem os quatro primeiros blocos.'
+            },
+            es: {
+                'Continue watching': 'Seguir viendo', 'Open the last app you used again.': 'Vuelve a abrir la última app que usaste.',
+                'Switch back to the last HDMI input you used.': 'Vuelve a la última entrada HDMI que usaste.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Botones de color: rojo, verde, amarillo y azul abren los cuatro primeros mosaicos.'
+            },
+            de: {
+                'Continue watching': 'Weiterschauen', 'Open the last app you used again.': 'Öffnet die zuletzt genutzte App erneut.',
+                'Switch back to the last HDMI input you used.': 'Wechselt zurück zum zuletzt genutzten HDMI-Eingang.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Farbtasten: Rot, Grün, Gelb und Blau öffnen die ersten vier Kacheln.'
+            },
+            fr: {
+                'Continue watching': 'Reprendre', 'Open the last app you used again.': 'Rouvre la dernière appli utilisée.',
+                'Switch back to the last HDMI input you used.': 'Revient à la dernière entrée HDMI utilisée.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Touches de couleur : rouge, vert, jaune et bleu ouvrent les quatre premières tuiles.'
+            }
+        });
+
         // Names shown in the Language setting (never translated, so they stay findable).
         var LANG_LOCALES = { en: 'en-US', pt: 'pt-BR', es: 'es-ES', de: 'de-DE', fr: 'fr-FR' };
 
@@ -2238,7 +2300,7 @@
                             if (pendingLaunch !== request) return;
                             var reply = null;
                             try { reply = JSON.parse(result && result.stdout || ''); } catch (e) {}
-                            if (reply && reply.returnValue === true) finish(t('Opening %s…', title));
+                            if (reply && reply.returnValue === true) { recordLaunch(appId); finish(t('Opening %s…', title)); }
                             else if (reply && reply.returnValue === false) failure(reply);
                             else finish(t('Could not confirm %s opened. Please try again.', title));
                         },
@@ -2257,7 +2319,7 @@
                     onSuccess: function(result) {
                         if (pendingLaunch !== request) return;
                         if (result && result.returnValue === false) fallback(result);
-                        else finish(t('Opening %s…', title));
+                        else { recordLaunch(appId); finish(t('Opening %s…', title)); }
                     },
                     onFailure: fallback
                 });
@@ -2318,6 +2380,14 @@
 
                 btn.appendChild(iconDiv);
                 btn.appendChild(labelDiv);
+                var tileIndex = favItems.indexOf(app);
+                if (!shelfEdit && tileIndex < COLOR_KEY_CLASSES.length) {
+                    var dot = document.createElement('span');
+                    dot.className = 'color-key ' + COLOR_KEY_CLASSES[tileIndex];
+                    dot.setAttribute('aria-hidden', 'true');
+                    dot.title = t('Color keys: red, green, yellow and blue open the first four tiles.');
+                    btn.appendChild(dot);
+                }
 
                 btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
                 btn.addEventListener('click', function() {
@@ -2327,8 +2397,53 @@
                 grid.appendChild(btn);
             });
 
+            renderContinueRow();
             document.getElementById('shelfCountHint').textContent = shelfEdit ? (movingTileId ? t('← / → Move • OK Place • Back Cancel') : t('Select a tile • OK Pick up • Done to save')) : t('%s Apps • Instant Launch', favItems.length);
             refreshMainNavList();
+        }
+
+        // --- Continue Watching: shortcuts to the last app and the last HDMI input ---
+        var OWN_APP_ID = 'org.webos.freemytv';
+        function recordLaunch(appId) {
+            if (appId === OWN_APP_ID) return;
+            var app = arrFind(state.catalog, function(c) { return c.id === appId; });
+            try { localStorage.setItem(app && isHDMI(app) ? 'fmtv_last_hdmi' : 'fmtv_last_app', appId); } catch (e) {}
+            renderContinueRow();
+            refreshMainNavList();
+        }
+        function renderContinueRow() {
+            [['continueAppBtn', 'fmtv_last_app', 'Open the last app you used again.'],
+             ['continueHdmiBtn', 'fmtv_last_hdmi', 'Switch back to the last HDMI input you used.']].forEach(function(row) {
+                var btn = document.getElementById(row[0]);
+                var id = null;
+                try { id = localStorage.getItem(row[1]); } catch (e) {}
+                var app = id ? arrFind(state.catalog, function(c) { return c.id === id; }) : null;
+                if (!app || shelfEdit) { btn.hidden = true; return; }
+                var title = devicePreset(app, state.hdmiDevices).title || app.title;
+                btn.hidden = false;
+                btn.dataset.id = app.id;
+                btn.dataset.title = title;
+                btn.dataset.desc = row[2];
+                btn.dataset.color = app.color;
+                // Installed app titles come from webOS, so they are set as text.
+                btn.textContent = '▶ ' + title;
+                btn.setAttribute('aria-label', t('Continue watching') + ': ' + title);
+            });
+        }
+        ['continueAppBtn', 'continueHdmiBtn'].forEach(function(id) {
+            var btn = document.getElementById(id);
+            btn.addEventListener('click', function() { if (btn.dataset.id) launchApp(btn.dataset.id); });
+            btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
+        });
+
+        // --- Remote color keys: red/green/yellow/blue open the first four shelf tiles ---
+        var COLOR_KEY_CLASSES = ['ck-red', 'ck-green', 'ck-yellow', 'ck-blue'];
+        var COLOR_KEY_CODES = { 403: 0, 404: 1, 405: 2, 406: 3 };
+        function handleColorKey(keyCode) {
+            if (!Object.prototype.hasOwnProperty.call(COLOR_KEY_CODES, keyCode)) return false;
+            var tile = document.querySelectorAll('#appsGrid .app-tile')[COLOR_KEY_CODES[keyCode]];
+            if (tile) { setMainFocus(tile); launchApp(tile.dataset.id); }
+            return true;
         }
 
         // Curated entries store 'Watch on X' in English; API-built ones are already localized.
@@ -2843,6 +2958,8 @@
                 }
                 return;
             }
+
+            if (!shelfEdit && handleColorKey(e.keyCode)) { e.preventDefault(); return; }
 
             // Main Dashboard Spatial Navigation
             if (key === 'ArrowRight') {
