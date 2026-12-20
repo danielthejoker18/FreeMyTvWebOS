@@ -3171,17 +3171,29 @@
             return out;
         }
 
+        // ntfy.sh turns message bodies over 4,096 bytes into file attachments, which the phone
+        // page would not read as the catalog, so the app list is trimmed to fit: shelf apps first.
+        var NTFY_MAX_BODY = 3800;
         function phoneCatalog() {
-            return {
-                type: 'fmtv-catalog', v: 1,
-                apps: state.catalog.slice(0, 60).map(function(app) {
-                    return { id: app.id, title: devicePreset(app, state.hdmiDevices).title || app.title };
-                }),
+            var ordered = state.favorites.map(function(id) { return arrFind(state.catalog, function(c) { return c.id === id; }); }).filter(Boolean);
+            state.catalog.forEach(function(app) { if (ordered.indexOf(app) === -1) ordered.push(app); });
+            var body = {
+                type: 'fmtv-catalog', v: 1, apps: [],
                 settings: {
                     favorites: state.favorites.slice(), city: state.city, theme: state.theme, clockFormat: state.clockFormat,
                     nightMode: state.nightMode, lang: state.lang, textSize: state.textSize
                 }
             };
+            var size = JSON.stringify(body).length;
+            for (var i = 0; i < ordered.length; i++) {
+                var entry = { id: ordered[i].id, title: String(devicePreset(ordered[i], state.hdmiDevices).title || ordered[i].title || ordered[i].id).slice(0, 40) };
+                // encodeURIComponent counts UTF-8 bytes (accented titles take two or more).
+                var bytes = encodeURIComponent(JSON.stringify(entry)).replace(/%[0-9A-F]{2}/g, '_').length + 1;
+                if (size + bytes > NTFY_MAX_BODY) break;
+                body.apps.push(entry);
+                size += bytes;
+            }
+            return body;
         }
 
         function applyRemoteSettings(s) {

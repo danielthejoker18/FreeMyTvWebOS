@@ -210,22 +210,47 @@
     }
 
     // The TV publishes its catalog to the channel when the QR code opens; read the latest one.
-    fetch(NTFY + topic + '/json?poll=1')
-        .then(function (res) { return res.text(); })
-        .then(function (text) {
-            var latest = null;
-            text.split('\n').forEach(function (line) {
-                if (!line) return;
-                try {
-                    var ev = JSON.parse(line);
-                    var body = ev.event === 'message' ? JSON.parse(ev.message) : null;
-                    if (body && body.type === 'fmtv-catalog' && body.v === 1) latest = body;
-                } catch (e) {}
+    // A body over ntfy's 4 KB message limit arrives as an attachment, so that is read too.
+    function parseCatalog(text) {
+        try {
+            var body = JSON.parse(text);
+            return body && body.type === 'fmtv-catalog' && body.v === 1 ? body : null;
+        } catch (e) { return null; }
+    }
+    function findCatalog() {
+        return fetch(NTFY + topic + '/json?poll=1&since=all')
+            .then(function (res) { return res.text(); })
+            .then(function (text) {
+                var latest = null;
+                text.split('\n').forEach(function (line) {
+                    if (!line) return;
+                    try {
+                        var ev = JSON.parse(line);
+                        if (ev.event !== 'message') return;
+                        var body = parseCatalog(ev.message);
+                        if (body) latest = { body: body };
+                        else if (ev.attachment && /^https:\/\/ntfy\.sh\//.test(ev.attachment.url || '')) latest = { url: ev.attachment.url };
+                    } catch (e) {}
+                });
+                if (!latest || latest.body) return latest && latest.body;
+                return fetch(latest.url).then(function (res) { return res.text(); }).then(parseCatalog);
             });
-            if (latest) loadCatalog(latest);
-            else setStatus(t('The TV is not sharing its apps right now. Open the QR code on the TV again.'), 'err');
-        })
-        .catch(function () { setStatus(t('Could not send. Check your connection and try again.'), 'err'); });
+    }
+    var attempts = 0;
+    function tryLoad() {
+        attempts++;
+        findCatalog()
+            .then(function (catalog) {
+                if (catalog) loadCatalog(catalog);
+                else if (attempts < 5) setTimeout(tryLoad, 2000); // the TV may still be publishing
+                else setStatus(t('The TV is not sharing its apps right now. Open the QR code on the TV again.'), 'err');
+            })
+            .catch(function () {
+                if (attempts < 5) setTimeout(tryLoad, 2000);
+                else setStatus(t('Could not send. Check your connection and try again.'), 'err');
+            });
+    }
+    tryLoad();
 
     $('form').addEventListener('submit', function (e) {
         e.preventDefault();
