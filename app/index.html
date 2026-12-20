@@ -1167,6 +1167,17 @@
                 <div class="modal-section-title">2. HDMI Devices</div>
                 <p style="color: var(--text-secondary); margin: 0 0 12px;">Press a port to cycle its device. Save &amp; Apply to keep your choices.</p>
                 <div class="hdmi-options" id="hdmiOptions"></div>
+                <p style="color: var(--text-secondary); margin: 14px 0 12px;">Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.</p>
+                <div class="settings-row">
+                    <div class="field-group" style="grid-column: span 2;">
+                        <label>Wake-on-LAN Webhook URL (Optional)</label>
+                        <input type="text" class="field-input modal-nav" id="cfgWolUrl" placeholder="e.g. http://homeassistant.local:8123/api/webhook/wake_pc">
+                    </div>
+                    <div class="field-group">
+                        <label>PC MAC Address (sent to the webhook)</label>
+                        <input type="text" class="field-input modal-nav" id="cfgWolMac" placeholder="AA:BB:CC:DD:EE:FF">
+                    </div>
+                </div>
             </div>
 
             <div>
@@ -1516,6 +1527,8 @@
             lang: localStorage.getItem('fmtv_lang') || 'auto',
             textSize: localStorage.getItem('fmtv_text_size') || 'normal',
             nightMode: localStorage.getItem('fmtv_night_mode') || 'off',
+            wolUrl: localStorage.getItem('fmtv_wol_url') || '',
+            wolMac: localStorage.getItem('fmtv_wol_mac') || '',
             catalog: DEFAULT_CATALOG.slice(),
             picksTab: 'movies',
             hourlyForecast: [],
@@ -2013,6 +2026,49 @@
                 'Not streaming in your region': 'Pas en streaming dans votre région',
                 'No app on this TV streams this title.': 'Aucune appli de cette TV ne propose ce titre.',
                 'Search failed. Check the TMDB key and your connection.': 'La recherche a échoué. Vérifiez la clé TMDB et la connexion.'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: quando você abre uma porta marcada como PC Gamer, o Free My TV chama este webhook (por exemplo, uma automação do Home Assistant) para ligar o PC. Apps de TV não conseguem enviar o pacote de ativação sozinhos.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL do Webhook de Wake-on-LAN (Opcional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ex.: http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Endereço MAC do PC (enviado ao webhook)',
+                'Waking your PC…': 'Ligando seu PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'O webhook de Wake-on-LAN respondeu com erro.',
+                'Could not reach the Wake-on-LAN webhook.': 'Não foi possível acessar o webhook de Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Confira a URL de Wake-on-LAN (http:// ou https://) e o endereço MAC.'
+            },
+            es: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: al abrir un puerto marcado como PC Gamer, Free My TV llama a este webhook (por ejemplo, una automatización de Home Assistant) para encender el PC. Las apps de TV no pueden enviar el paquete por sí mismas.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL del Webhook de Wake-on-LAN (Opcional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ej.: http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Dirección MAC del PC (enviada al webhook)',
+                'Waking your PC…': 'Encendiendo tu PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'El webhook de Wake-on-LAN respondió con un error.',
+                'Could not reach the Wake-on-LAN webhook.': 'No se pudo contactar el webhook de Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Revisa la URL de Wake-on-LAN (http:// o https://) y la dirección MAC.'
+            },
+            de: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: Beim Öffnen eines als Gaming-PC markierten Anschlusses ruft Free My TV diesen Webhook auf (z. B. eine Home-Assistant-Automation), um den PC zu wecken. TV-Apps können das Weckpaket nicht selbst senden.',
+                'Wake-on-LAN Webhook URL (Optional)': 'Wake-on-LAN-Webhook-URL (optional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'z. B. http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'MAC-Adresse des PCs (an den Webhook gesendet)',
+                'Waking your PC…': 'PC wird geweckt…',
+                'The Wake-on-LAN webhook answered with an error.': 'Der Wake-on-LAN-Webhook hat einen Fehler gemeldet.',
+                'Could not reach the Wake-on-LAN webhook.': 'Der Wake-on-LAN-Webhook ist nicht erreichbar.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Wake-on-LAN-URL (http:// oder https://) und MAC-Adresse prüfen.'
+            },
+            fr: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN : quand vous ouvrez un port réglé sur PC Gaming, Free My TV appelle ce webhook (par exemple une automatisation Home Assistant) pour réveiller le PC. Les applis TV ne peuvent pas envoyer le paquet elles-mêmes.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL du Webhook Wake-on-LAN (Facultatif)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ex. : http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Adresse MAC du PC (envoyée au webhook)',
+                'Waking your PC…': 'Réveil du PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'Le webhook Wake-on-LAN a renvoyé une erreur.',
+                'Could not reach the Wake-on-LAN webhook.': 'Impossible de joindre le webhook Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Vérifiez l’URL Wake-on-LAN (http:// ou https://) et l’adresse MAC.'
             }
         });
 
@@ -2648,6 +2704,18 @@
         // legacy fallback below also interpolates them into a shell command).
         var CONTENT_TARGET_RE = /^https:\/\/www\.youtube\.com\/tv\?v=[A-Za-z0-9_-]{6,15}$/;
 
+        // --- Wake-on-LAN through a webhook (web apps cannot send UDP magic packets) ---
+        var WOL_URL_RE = /^https?:\/\/[^\s"'<>]+$/;
+        var MAC_RE = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
+        function wakePC() {
+            if (!state.wolUrl || !WOL_URL_RE.test(state.wolUrl) || typeof fetch !== 'function') return;
+            var body = { event: 'wake_pc', source: 'free-my-tv' };
+            if (MAC_RE.test(state.wolMac)) body.mac = state.wolMac.toUpperCase().replace(/-/g, ':');
+            fetch(state.wolUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function(res) { showToast(res.ok ? t('Waking your PC…') : t('The Wake-on-LAN webhook answered with an error.'), 5000); })
+                .catch(function() { showToast(t('Could not reach the Wake-on-LAN webhook.'), 5000); });
+        }
+
         function launchApp(appId, contentTarget) {
             var launchParams = { id: appId };
             if (contentTarget && CONTENT_TARGET_RE.test(contentTarget)) launchParams.params = { contentTarget: contentTarget };
@@ -2655,6 +2723,7 @@
             if (shelfEdit || pendingLaunch) return; // Ignore repeated remote presses while a request is pending.
             var app = arrFind(state.catalog, function(item) { return item.id === appId; });
             var title = app ? (devicePreset(app, state.hdmiDevices).title || app.title) : appId;
+            if (app && isHDMI(app) && devicePreset(app, state.hdmiDevices).key === 'pc') wakePC();
             if (!window.webOS || !window.webOS.service || typeof window.webOS.service.request !== 'function') {
                 showToast(t('Open %s on your LG TV. Launching is unavailable in this preview.', title), 5000);
                 return;
@@ -3247,6 +3316,8 @@
             var profile = activeProfile();
             document.getElementById('cfgProfileName').value = profile ? profile.name : '';
             document.getElementById('cfgTmdbKey').value = state.tmdbKey;
+            document.getElementById('cfgWolUrl').value = state.wolUrl;
+            document.getElementById('cfgWolMac').value = state.wolMac;
 
             renderAppSelectorGrid();
             settingsModal.classList.add('active');
@@ -3456,6 +3527,8 @@
             document.getElementById('cfgTextSize').value = 'normal';
             document.getElementById('cfgNightMode').value = 'off';
             document.getElementById('cfgTmdbKey').value = '';
+            document.getElementById('cfgWolUrl').value = '';
+            document.getElementById('cfgWolMac').value = '';
             renderAppSelectorGrid();
             refreshModalNavList();
             showToast(t('Defaults restored'));
@@ -3474,6 +3547,14 @@
             state.textSize = document.getElementById('cfgTextSize').value;
             state.nightMode = document.getElementById('cfgNightMode').value;
             state.tmdbKey = document.getElementById('cfgTmdbKey').value.trim();
+            var wolUrl = document.getElementById('cfgWolUrl').value.trim();
+            var wolMac = document.getElementById('cfgWolMac').value.trim();
+            if ((wolUrl && !WOL_URL_RE.test(wolUrl)) || (wolMac && !MAC_RE.test(wolMac))) {
+                showToast(t('Check the Wake-on-LAN URL (http:// or https://) and MAC address.'), 6000);
+                return;
+            }
+            state.wolUrl = wolUrl;
+            state.wolMac = wolMac;
 
             localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
             localStorage.setItem('fmtv_city', state.city);
@@ -3490,6 +3571,8 @@
             renderProfileButton();
             renderSleepButton();
             localStorage.setItem('fmtv_tmdb_key', state.tmdbKey);
+            localStorage.setItem('fmtv_wol_url', state.wolUrl);
+            localStorage.setItem('fmtv_wol_mac', state.wolMac);
 
             applyStaticTranslations();
             applyPerfMode();
