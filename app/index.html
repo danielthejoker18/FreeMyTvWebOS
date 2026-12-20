@@ -976,6 +976,17 @@
             margin-right: 12px;
         }
         .continue-row .header-btn { white-space: nowrap; }
+
+        /* --- Night mode: dims and warms this screen (the TV backlight is not changed) --- */
+        .night-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(30, 12, 0, 0.45);
+            pointer-events: none;
+            z-index: 9000;
+            display: none;
+        }
+        .night-overlay.active { display: block; }
     </style>
     <script>
         // CSS custom properties need Chromium 49+; webOS 3.x ships Chromium 38.
@@ -1047,6 +1058,7 @@
 <body>
     <div class="ambient-glow" id="ambientGlow"></div>
     <div class="toast-msg" id="toastMsg" role="status" aria-live="polite">Launching...</div>
+    <div class="night-overlay" id="nightOverlay" aria-hidden="true"></div>
 
     <div class="container">
         <!-- Header -->
@@ -1062,6 +1074,7 @@
                 <button class="header-btn nav-item" id="customizeBtn" data-tag="Personalize" data-title="Customize Shelf & Settings" data-desc="Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.">
                     <span>⚙️ Customize</span>
                 </button>
+                <button class="header-btn nav-item" id="sleepBtn" data-tag="Sleep timer" data-title="Sleep timer" data-desc="Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out."></button>
                 <div class="weather-widget nav-item" id="weatherWidget" data-tag="Live Forecast" data-title="Local Weather & Sunset" data-desc="Live temperature and sky conditions powered by Open-Meteo.">
                     <span id="weatherIcon">☀️</span>
                     <div>
@@ -1184,6 +1197,14 @@
                             <option value="normal">Normal</option>
                             <option value="large">Large</option>
                             <option value="xlarge">Extra large</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label>Night Mode (dims this screen)</label>
+                        <select class="field-input modal-nav" id="cfgNightMode">
+                            <option value="off">Off</option>
+                            <option value="on">Always on</option>
+                            <option value="auto">After sunset</option>
                         </select>
                     </div>
                     <div class="field-group">
@@ -1435,6 +1456,7 @@
             ipLocate: localStorage.getItem('fmtv_ip_locate') || 'off',
             lang: localStorage.getItem('fmtv_lang') || 'auto',
             textSize: localStorage.getItem('fmtv_text_size') || 'normal',
+            nightMode: localStorage.getItem('fmtv_night_mode') || 'off',
             catalog: DEFAULT_CATALOG.slice(),
             picksTab: 'movies',
             hourlyForecast: [],
@@ -1726,6 +1748,77 @@
             }
         });
 
+        addStrings({
+            pt: {
+                'Sleep timer': 'Timer de desligar',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Pressione para escolher 15, 30, 60, 90 ou 120 minutos. A TV desliga quando o tempo acabar.',
+                'Sleep: %s min': 'Desligar: %s min',
+                'Sleep: Off': 'Desligar: não',
+                'The TV will turn off in %s minutes.': 'A TV vai desligar em %s minutos.',
+                'Sleep timer off': 'Timer de desligar desativado',
+                'Sleep timer cancelled': 'Timer de desligar cancelado',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'A TV desliga em 1 minuto. Aperte qualquer botão para cancelar.',
+                'The TV would turn off now. This is unavailable in this preview.': 'A TV desligaria agora. Isso não funciona nesta prévia.',
+                'Could not turn off the TV.': 'Não foi possível desligar a TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Aceite o pedido na tela para o Free My TV poder desligar a TV.',
+                'Night Mode (dims this screen)': 'Modo Noturno (escurece esta tela)',
+                'Off': 'Desligado',
+                'Always on': 'Sempre ligado',
+                'After sunset': 'Depois do pôr do sol'
+            },
+            es: {
+                'Sleep timer': 'Temporizador de apagado',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Pulsa para elegir 15, 30, 60, 90 o 120 minutos. La TV se apaga cuando se acaba el tiempo.',
+                'Sleep: %s min': 'Apagar: %s min',
+                'Sleep: Off': 'Apagar: no',
+                'The TV will turn off in %s minutes.': 'La TV se apagará en %s minutos.',
+                'Sleep timer off': 'Temporizador desactivado',
+                'Sleep timer cancelled': 'Temporizador cancelado',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'La TV se apaga en 1 minuto. Pulsa cualquier botón para cancelar.',
+                'The TV would turn off now. This is unavailable in this preview.': 'La TV se apagaría ahora. No disponible en esta vista previa.',
+                'Could not turn off the TV.': 'No se pudo apagar la TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Acepta la solicitud en pantalla para que Free My TV pueda apagar la TV.',
+                'Night Mode (dims this screen)': 'Modo Nocturno (oscurece esta pantalla)',
+                'Off': 'Desactivado',
+                'Always on': 'Siempre activado',
+                'After sunset': 'Después del atardecer'
+            },
+            de: {
+                'Sleep timer': 'Sleep-Timer',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Drücken, um 15, 30, 60, 90 oder 120 Minuten zu wählen. Der Fernseher schaltet sich danach aus.',
+                'Sleep: %s min': 'Aus in %s Min.',
+                'Sleep: Off': 'Sleep: aus',
+                'The TV will turn off in %s minutes.': 'Der Fernseher schaltet sich in %s Minuten aus.',
+                'Sleep timer off': 'Sleep-Timer aus',
+                'Sleep timer cancelled': 'Sleep-Timer abgebrochen',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'Der Fernseher schaltet sich in 1 Minute aus. Beliebige Taste zum Abbrechen.',
+                'The TV would turn off now. This is unavailable in this preview.': 'Der Fernseher würde sich jetzt ausschalten. In dieser Vorschau nicht verfügbar.',
+                'Could not turn off the TV.': 'Der Fernseher konnte nicht ausgeschaltet werden.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Bestätige die Anfrage auf dem Bildschirm, damit Free My TV den Fernseher ausschalten kann.',
+                'Night Mode (dims this screen)': 'Nachtmodus (dunkelt diesen Bildschirm ab)',
+                'Off': 'Aus',
+                'Always on': 'Immer an',
+                'After sunset': 'Nach Sonnenuntergang'
+            },
+            fr: {
+                'Sleep timer': 'Minuterie de veille',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Appuyez pour choisir 15, 30, 60, 90 ou 120 minutes. La TV s’éteint à la fin du temps.',
+                'Sleep: %s min': 'Veille : %s min',
+                'Sleep: Off': 'Veille : non',
+                'The TV will turn off in %s minutes.': 'La TV s’éteindra dans %s minutes.',
+                'Sleep timer off': 'Minuterie désactivée',
+                'Sleep timer cancelled': 'Minuterie annulée',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'La TV s’éteint dans 1 minute. Appuyez sur une touche pour annuler.',
+                'The TV would turn off now. This is unavailable in this preview.': 'La TV s’éteindrait maintenant. Indisponible dans cet aperçu.',
+                'Could not turn off the TV.': 'Impossible d’éteindre la TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Acceptez la demande à l’écran pour que Free My TV puisse éteindre la TV.',
+                'Night Mode (dims this screen)': 'Mode Nuit (assombrit cet écran)',
+                'Off': 'Désactivé',
+                'Always on': 'Toujours activé',
+                'After sunset': 'Après le coucher du soleil'
+            }
+        });
+
         // Names shown in the Language setting (never translated, so they stay findable).
         var LANG_LOCALES = { en: 'en-US', pt: 'pt-BR', es: 'es-ES', de: 'de-DE', fr: 'fr-FR' };
 
@@ -1892,6 +1985,12 @@
             } else {
                 badge.textContent = t('60 FPS • Onboard') + perfSuffix;
             }
+            applyNightMode();
+        }
+
+        function applyNightMode() {
+            var on = state.nightMode === 'on' || (state.nightMode === 'auto' && state.isNight);
+            document.getElementById('nightOverlay').classList.toggle('active', on);
         }
 
         // --- Live Weather & Sunset (Open-Meteo) ---
@@ -2194,6 +2293,48 @@
         // (re)launch the socket sometimes drops or ignores the connection, so a failed
         // attempt is retried; a shown prompt or a refusal is never retried.
         var SSAP_RETRY_MS = [2000, 5000, 15000];
+        // One manifest for every SSAP use, so the viewer accepts a single pairing prompt.
+        var SSAP_MANIFEST = { manifestVersion: 1, appVersion: '1.0', permissions: ['READ_INSTALLED_APPS', 'CONTROL_POWER'] };
+
+        // Sends one SSAP request over the TV's local socket; done(true) on success.
+        function ssapRequest(uri, done) {
+            var ws, timer, settled = false;
+            function finish(ok) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { ws.close(); } catch (e) {}
+                done(ok);
+            }
+            try { ws = new WebSocket('ws://127.0.0.1:3000'); } catch (e) { done(false); return; }
+            timer = setTimeout(function() { finish(false); }, 10000);
+            var clientKey = null;
+            try { clientKey = localStorage.getItem('fmtv_ssap_key'); } catch (e) {}
+            ws.onopen = function() {
+                var payload = { pairingType: 'PROMPT', manifest: SSAP_MANIFEST };
+                if (clientKey) payload['client-key'] = clientKey;
+                ws.send(JSON.stringify({ id: 'register', type: 'register', payload: payload }));
+            };
+            ws.onclose = function() { finish(false); };
+            ws.onmessage = function(ev) {
+                var msg;
+                try { msg = JSON.parse(ev.data); } catch (e) { return; }
+                if (msg.id === 'register') {
+                    if (msg.type === 'response' && msg.payload && msg.payload.pairingType === 'PROMPT') {
+                        clearTimeout(timer);
+                        timer = setTimeout(function() { finish(false); }, 60000);
+                        showToast(t('Accept the request on screen so Free My TV can turn off the TV.'), 15000);
+                    } else if (msg.type === 'registered') {
+                        try { localStorage.setItem('fmtv_ssap_key', msg.payload['client-key']); } catch (e) {}
+                        ws.send(JSON.stringify({ id: 'req', type: 'request', uri: uri }));
+                    } else if (msg.type === 'error') {
+                        finish(false);
+                    }
+                } else if (msg.id === 'req') {
+                    finish(msg.type === 'response' && !(msg.payload && msg.payload.returnValue === false));
+                }
+            };
+        }
         function discoverViaSSAP(attempt) {
             attempt = attempt || 0;
             var ws, timer;
@@ -2219,7 +2360,7 @@
             ws.onopen = function() {
                 var payload = {
                     pairingType: 'PROMPT',
-                    manifest: { manifestVersion: 1, appVersion: '1.0', permissions: ['READ_INSTALLED_APPS'] }
+                    manifest: SSAP_MANIFEST
                 };
                 if (clientKey) payload['client-key'] = clientKey;
                 ws.send(JSON.stringify({ id: 'register', type: 'register', payload: payload }));
@@ -2436,6 +2577,60 @@
             btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
         });
 
+        // --- Sleep Timer: turns the TV off through SSAP when the time runs out ---
+        var SLEEP_STEPS = [0, 15, 30, 60, 90, 120];
+        var sleepEndsAt = 0;
+        var sleepWarned = false;
+        var sleepBtn = document.getElementById('sleepBtn');
+        function renderSleepButton() {
+            var left = sleepEndsAt ? Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 60000)) : 0;
+            sleepBtn.textContent = left ? '🌙 ' + t('Sleep: %s min', left) : '🌙 ' + t('Sleep: Off');
+        }
+        function cycleSleepTimer() {
+            var left = sleepEndsAt ? Math.ceil((sleepEndsAt - Date.now()) / 60000) : 0;
+            var next = 0;
+            for (var i = 0; i < SLEEP_STEPS.length; i++) {
+                if (SLEEP_STEPS[i] > left) { next = SLEEP_STEPS[i]; break; }
+            }
+            sleepEndsAt = next ? Date.now() + next * 60000 : 0;
+            sleepWarned = false;
+            renderSleepButton();
+            showToast(next ? t('The TV will turn off in %s minutes.', next) : t('Sleep timer off'));
+        }
+        function cancelSleepTimer() {
+            sleepEndsAt = 0;
+            sleepWarned = false;
+            renderSleepButton();
+            showToast(t('Sleep timer cancelled'));
+        }
+        function turnOffTV() {
+            if (!window.webOS || !window.webOS.service) {
+                showToast(t('The TV would turn off now. This is unavailable in this preview.'), 6000);
+                return;
+            }
+            ssapRequest('ssap://system/turnOff', function(ok) {
+                if (!ok) showToast(t('Could not turn off the TV.'), 6000);
+            });
+        }
+        setInterval(function() {
+            if (!sleepEndsAt) return;
+            var remaining = sleepEndsAt - Date.now();
+            if (remaining <= 0) {
+                sleepEndsAt = 0;
+                sleepWarned = false;
+                renderSleepButton();
+                turnOffTV();
+                return;
+            }
+            if (remaining <= 60000 && !sleepWarned) {
+                sleepWarned = true;
+                showToast(t('The TV turns off in 1 minute. Press any key to cancel.'), 15000);
+            }
+            renderSleepButton();
+        }, 5000);
+        sleepBtn.addEventListener('click', cycleSleepTimer);
+        sleepBtn.addEventListener('mouseenter', function() { setMainFocus(sleepBtn); });
+
         // --- Remote color keys: red/green/yellow/blue open the first four shelf tiles ---
         var COLOR_KEY_CLASSES = ['ck-red', 'ck-green', 'ck-yellow', 'ck-blue'];
         var COLOR_KEY_CODES = { 403: 0, 404: 1, 405: 2, 406: 3 };
@@ -2635,6 +2830,7 @@
             document.getElementById('cfgIpLocate').value = state.ipLocate;
             document.getElementById('cfgLang').value = state.lang;
             document.getElementById('cfgTextSize').value = state.textSize;
+            document.getElementById('cfgNightMode').value = state.nightMode;
             document.getElementById('cfgTmdbKey').value = state.tmdbKey;
 
             renderAppSelectorGrid();
@@ -2843,6 +3039,7 @@
             document.getElementById('cfgIpLocate').value = 'off';
             document.getElementById('cfgLang').value = 'auto';
             document.getElementById('cfgTextSize').value = 'normal';
+            document.getElementById('cfgNightMode').value = 'off';
             document.getElementById('cfgTmdbKey').value = '';
             renderAppSelectorGrid();
             refreshModalNavList();
@@ -2860,6 +3057,7 @@
             state.ipLocate = document.getElementById('cfgIpLocate').value;
             state.lang = document.getElementById('cfgLang').value;
             state.textSize = document.getElementById('cfgTextSize').value;
+            state.nightMode = document.getElementById('cfgNightMode').value;
             state.tmdbKey = document.getElementById('cfgTmdbKey').value.trim();
 
             localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
@@ -2870,6 +3068,7 @@
             localStorage.setItem('fmtv_ip_locate', state.ipLocate);
             localStorage.setItem('fmtv_lang', state.lang);
             localStorage.setItem('fmtv_text_size', state.textSize);
+            localStorage.setItem('fmtv_night_mode', state.nightMode);
             localStorage.setItem('fmtv_tmdb_key', state.tmdbKey);
 
             applyStaticTranslations();
@@ -2896,6 +3095,11 @@
         document.addEventListener('keydown', function(e) {
             lastActivity = Date.now();
             var key = normalizeKey(e);
+            if (sleepWarned) {
+                cancelSleepTimer();
+                e.preventDefault();
+                return;
+            }
             if (screensaverOn) {
                 exitScreensaver();
                 e.preventDefault();
@@ -2989,6 +3193,7 @@
         applyStaticTranslations();
         applyPerfMode();
         applyTextSize();
+        renderSleepButton();
         renderAppsShelf();
         renderPicks(FALLBACK_MOVIES);
         applyTheme();
