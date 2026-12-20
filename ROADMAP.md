@@ -45,7 +45,7 @@ flowchart LR
 
 ### v1.3 — OLED Care Screensaver & PC Wake-on-LAN
 - [x] **Idle Screensaver & Clock Overlay *(landed early, partial)*:** A pure-black, OLED-safe screensaver with a floating clock that pixel-shifts position every ~25s kicks in after 3 minutes idle. The curated 4K photo-backdrop variant is still pending.
-- [ ] **Wake-on-LAN (WoL) PC Tile:** Turn on your gaming PC or home media server automatically when clicking the HDMI / Plex tile.
+- [x] **Wake-on-LAN (WoL) PC Tile *(via webhook)*:** Opening an HDMI port set to *Gaming PC* calls a user-configured webhook (e.g. Home Assistant) with the PC's MAC. Unrooted web apps cannot send UDP magic packets themselves.
 - [ ] **System Debloat Helper:** Optional one-click toggle inside Settings to mute LG promotional notifications and clear background app memory. Needs root (Homebrew Channel) — this app runs unrooted, so it cannot touch system services on its own.
 
 ### v1.4 — Official Homebrew Channel Repo & Home Button Hook
@@ -53,7 +53,7 @@ flowchart LR
 - [ ] **Optional Physical Home Button Hijack (Root / Autostart):** For rooted TVs, optionally bind the physical `Home` button on the Magic Remote directly to **Free My TV** instead of `com.webos.app.home`.
 
 ### v2.0 — Companion QR Setup & Smart Home Integration
-- [ ] **QR Code Phone Companion:** Scan a QR code on the TV screen to type API keys, reorder apps, or push custom URLs from your smartphone browser.
+- [x] **QR Code Phone Companion *(landed early)*:** Customize → *Set up from phone* shows a QR code for `docs/companion.html`; shelf apps and preferences travel over a random one-time ntfy.sh channel. API keys are deliberately not sent.
 - [ ] **Home Assistant / MQTT Integration:** Optional webhook/status bridge for smart room lighting scenes when launching movies.
 
 ---
