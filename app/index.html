@@ -977,6 +977,25 @@
         }
         .continue-row .header-btn { white-space: nowrap; }
 
+        /* --- Unified search ("Where to watch") --- */
+        .search-row { display: flex; gap: 12px; }
+        .search-row .field-input { flex: 1; }
+        .search-results { display: flex; flex-direction: column; gap: 10px; }
+        .search-result {
+            text-align: left;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font: inherit;
+            cursor: pointer;
+        }
+        .search-result.focused, .search-result:focus { border-color: #0a84ff; background: rgba(10, 132, 255, 0.18); outline: none; }
+        .search-result-title { font-size: 18px; font-weight: 700; }
+        .search-result-sub { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
+        .search-status { color: var(--text-secondary); }
+
         /* --- Night mode: dims and warms this screen (the TV backlight is not changed) --- */
         .night-overlay {
             position: fixed;
@@ -1074,6 +1093,7 @@
                 <button class="header-btn nav-item" id="customizeBtn" data-tag="Personalize" data-title="Customize Shelf & Settings" data-desc="Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.">
                     <span>⚙️ Customize</span>
                 </button>
+                <button class="header-btn nav-item" id="searchBtn" data-tag="Search" data-title="Where to watch" data-desc="Type or speak a title and see which streaming service has it.">🔍 Search</button>
                 <button class="header-btn nav-item" id="profileBtn" data-tag="Profiles" data-title="Switch profile" data-desc="Each person keeps their own shelf, HDMI devices and theme. Press to switch."></button>
                 <button class="header-btn nav-item" id="sleepBtn" data-tag="Sleep timer" data-title="Sleep timer" data-desc="Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out."></button>
                 <div class="weather-widget nav-item" id="weatherWidget" data-tag="Live Forecast" data-title="Local Weather & Sunset" data-desc="Live temperature and sky conditions powered by Open-Meteo.">
@@ -1246,6 +1266,25 @@
                 <button class="btn-secondary modal-nav" id="resetDefaultBtn">Reset Defaults</button>
                 <button class="btn-secondary modal-nav" id="closeModalBtn">Cancel</button>
                 <button class="btn-primary modal-nav" id="saveModalBtn">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unified Search -->
+    <div class="modal-backdrop" id="searchModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Where to watch</div>
+                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+            </div>
+            <div class="search-row">
+                <input type="text" class="field-input search-nav" id="searchInput" placeholder="Movie or show title (use the keyboard mic to speak)">
+                <button class="btn-primary search-nav" id="searchGoBtn">Search</button>
+            </div>
+            <div class="search-status" id="searchStatus"></div>
+            <div class="search-results" id="searchResults"></div>
+            <div class="modal-actions">
+                <button class="btn-secondary search-nav" id="closeSearchBtn">Close</button>
             </div>
         </div>
     </div>
@@ -1914,6 +1953,69 @@
             }
         });
 
+        addStrings({
+            pt: {
+                'Search': 'Buscar',
+                '🔍 Search': '🔍 Buscar',
+                'Where to watch': 'Onde assistir',
+                'Type or speak a title and see which streaming service has it.': 'Digite ou fale um título e veja em qual streaming ele está.',
+                'Movie or show title (use the keyboard mic to speak)': 'Título do filme ou série (use o microfone do teclado para falar)',
+                'Add a free TMDB key in Customize to search.': 'Adicione uma chave gratuita do TMDB em Personalizar para buscar.',
+                'Search is unavailable on this TV.': 'A busca não está disponível nesta TV.',
+                'Searching…': 'Buscando…',
+                'Nothing found for “%s”.': 'Nada encontrado para “%s”.',
+                'Open in %s': 'Abrir no %s',
+                'Not streaming in your region': 'Não está em streaming na sua região',
+                'No app on this TV streams this title.': 'Nenhum app desta TV tem este título.',
+                'Search failed. Check the TMDB key and your connection.': 'A busca falhou. Confira a chave do TMDB e a conexão.'
+            },
+            es: {
+                'Search': 'Buscar',
+                '🔍 Search': '🔍 Buscar',
+                'Where to watch': 'Dónde ver',
+                'Type or speak a title and see which streaming service has it.': 'Escribe o di un título y mira en qué streaming está.',
+                'Movie or show title (use the keyboard mic to speak)': 'Título de película o serie (usa el micrófono del teclado para hablar)',
+                'Add a free TMDB key in Customize to search.': 'Añade una clave gratuita de TMDB en Personalizar para buscar.',
+                'Search is unavailable on this TV.': 'La búsqueda no está disponible en esta TV.',
+                'Searching…': 'Buscando…',
+                'Nothing found for “%s”.': 'No se encontró nada para “%s”.',
+                'Open in %s': 'Abrir en %s',
+                'Not streaming in your region': 'No disponible en streaming en tu región',
+                'No app on this TV streams this title.': 'Ninguna app de esta TV tiene este título.',
+                'Search failed. Check the TMDB key and your connection.': 'La búsqueda falló. Revisa la clave de TMDB y la conexión.'
+            },
+            de: {
+                'Search': 'Suche',
+                '🔍 Search': '🔍 Suche',
+                'Where to watch': 'Wo streamen',
+                'Type or speak a title and see which streaming service has it.': 'Titel eingeben oder sprechen und sehen, welcher Streamingdienst ihn hat.',
+                'Movie or show title (use the keyboard mic to speak)': 'Film- oder Serientitel (Mikrofon der Tastatur zum Sprechen)',
+                'Add a free TMDB key in Customize to search.': 'Füge unter Anpassen einen kostenlosen TMDB-Schlüssel hinzu, um zu suchen.',
+                'Search is unavailable on this TV.': 'Die Suche ist auf diesem Fernseher nicht verfügbar.',
+                'Searching…': 'Suche läuft…',
+                'Nothing found for “%s”.': 'Nichts gefunden für „%s“.',
+                'Open in %s': 'In %s öffnen',
+                'Not streaming in your region': 'In deiner Region nicht im Streaming',
+                'No app on this TV streams this title.': 'Keine App auf diesem Fernseher hat diesen Titel.',
+                'Search failed. Check the TMDB key and your connection.': 'Suche fehlgeschlagen. TMDB-Schlüssel und Verbindung prüfen.'
+            },
+            fr: {
+                'Search': 'Rechercher',
+                '🔍 Search': '🔍 Rechercher',
+                'Where to watch': 'Où regarder',
+                'Type or speak a title and see which streaming service has it.': 'Tapez ou dites un titre et voyez quel service de streaming le propose.',
+                'Movie or show title (use the keyboard mic to speak)': 'Titre du film ou de la série (micro du clavier pour parler)',
+                'Add a free TMDB key in Customize to search.': 'Ajoutez une clé TMDB gratuite dans Personnaliser pour rechercher.',
+                'Search is unavailable on this TV.': 'La recherche est indisponible sur cette TV.',
+                'Searching…': 'Recherche…',
+                'Nothing found for “%s”.': 'Aucun résultat pour « %s ».',
+                'Open in %s': 'Ouvrir dans %s',
+                'Not streaming in your region': 'Pas en streaming dans votre région',
+                'No app on this TV streams this title.': 'Aucune appli de cette TV ne propose ce titre.',
+                'Search failed. Check the TMDB key and your connection.': 'La recherche a échoué. Vérifiez la clé TMDB et la connexion.'
+            }
+        });
+
         // Names shown in the Language setting (never translated, so they stay findable).
         var LANG_LOCALES = { en: 'en-US', pt: 'pt-BR', es: 'es-ES', de: 'de-DE', fr: 'fr-FR' };
 
@@ -2213,6 +2315,45 @@
         }
 
         // --- Live Trending Picks (TMDB + Live TVMaze Zero-Key Feed), split by Movies/Shows tab ---
+        // --- TMDB helpers shared by Trending and Search ---
+        // v4 read tokens (long) go in a header; v3 keys only work as a URL parameter.
+        function tmdbUrl(path, query) {
+            var key = state.tmdbKey.trim();
+            var qs = query || '';
+            if (key.length <= 40) qs += (qs ? '&' : '') + 'api_key=' + encodeURIComponent(key);
+            return 'https://api.themoviedb.org/3' + path + (qs ? '?' + qs : '');
+        }
+        function tmdbHeaders() {
+            var key = state.tmdbKey.trim();
+            return key.length > 40 ? { 'Authorization': 'Bearer ' + key } : {};
+        }
+        function hasTmdbKey() { return !!(state.tmdbKey && state.tmdbKey.trim().length > 8); }
+
+        // Streaming availability is regional; the region follows the UI language.
+        var REGION_BY_LANG = { pt: 'BR', es: 'ES', de: 'DE', fr: 'FR', en: 'US' };
+        // TMDB/JustWatch provider ids mapped to webOS app ids from the default catalog.
+        var PROVIDER_APPS = { 8: 'netflix', 1796: 'netflix', 9: 'amazon', 119: 'amazon', 337: 'com.disney.disneyplus-prod', 307: 'globoplaywebos', 283: 'com.crunchyroll.webapp' };
+        function providerApp(p) {
+            if (PROVIDER_APPS[p.provider_id]) return PROVIDER_APPS[p.provider_id];
+            // Otherwise match an installed app by name (e.g. Max, Apple TV, Paramount+).
+            var name = String(p.provider_name || '').toLowerCase();
+            var hit = arrFind(state.catalog, function(c) { return String(c.title || '').toLowerCase() === name; });
+            return hit ? hit.id : '';
+        }
+        // Resolves to [{ name, app }] for subscription/free streaming in the viewer's region.
+        function fetchProviders(mediaPath, id) {
+            return fetch(tmdbUrl('/' + mediaPath + '/' + encodeURIComponent(id) + '/watch/providers'), { headers: tmdbHeaders() })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    var region = (data.results || {})[REGION_BY_LANG[currentLang()] || 'US'] || {};
+                    var seen = {};
+                    return [].concat(region.flatrate || [], region.free || [], region.ads || [])
+                        .filter(function(p) { if (seen[p.provider_id]) return false; seen[p.provider_id] = 1; return true; })
+                        .map(function(p) { return { name: String(p.provider_name || ''), app: providerApp(p) }; });
+                })
+                .catch(function() { return []; });
+        }
+
         function fetchTrendingPicks() {
             var badge = document.getElementById('picksSourceBadge');
             var tab = state.picksTab;
@@ -2259,9 +2400,23 @@
                             badge.textContent = t('TMDB Live');
                             renderPicks(items);
 
-                            // TMDB can't say which streaming service carries a title, so cards open its
-                            // YouTube trailer directly when one exists (contentTarget deep link), and
-                            // keep the plain app launch otherwise.
+                            // Each card opens the streaming app that carries the title in the viewer's
+                            // region; otherwise its YouTube trailer (contentTarget deep link) when one
+                            // exists; otherwise the plain app launch.
+                            Promise.all(results.map(function(item) {
+                                return fetchProviders(tmdbMediaPath, item.id);
+                            })).then(function(lists) {
+                                if (tab !== state.picksTab) return;
+                                lists.forEach(function(list, i) {
+                                    var playable = arrFind(list, function(p) { return !!p.app; });
+                                    if (playable) {
+                                        items[i].app = playable.app;
+                                        items[i].service = 'Watch on ' + playable.name;
+                                        items[i].routed = true;
+                                    }
+                                });
+                                renderPicks(items);
+                            });
                             Promise.all(results.map(function(item) {
                                 var videosUrl = 'https://api.themoviedb.org/3/' + tmdbMediaPath + '/' + encodeURIComponent(item.id) + '/videos' +
                                     (key.length > 40 ? '' : '?api_key=' + encodeURIComponent(key));
@@ -2277,7 +2432,7 @@
                                 var linked = false;
                                 keys.forEach(function(videoKey, i) {
                                     var target = 'https://www.youtube.com/tv?v=' + videoKey;
-                                    if (videoKey && CONTENT_TARGET_RE.test(target)) {
+                                    if (videoKey && CONTENT_TARGET_RE.test(target) && !items[i].routed) {
                                         items[i].app = 'youtube.leanback.v4';
                                         items[i].contentTarget = target;
                                         items[i].service = 'Watch trailer on YouTube';
@@ -2751,6 +2906,90 @@
             openSettingsModal();
         });
 
+        // --- Unified Search: find a title and open the streaming app that has it ---
+        var searchModal = document.getElementById('searchModal');
+        var searchOpen = false;
+        var searchNavItems = [];
+        var searchIndex = 0;
+        var searchSeq = 0;
+        function refreshSearchNav(focusEl) {
+            searchNavItems = toArray(searchModal.querySelectorAll('.search-nav'));
+            setSearchFocus(focusEl || searchNavItems[Math.min(searchIndex, searchNavItems.length - 1)]);
+        }
+        function setSearchFocus(el) {
+            if (!el) return;
+            searchNavItems.forEach(function(i) { i.classList.remove('focused'); });
+            el.classList.add('focused');
+            el.focus();
+            searchIndex = searchNavItems.indexOf(el);
+        }
+        function openSearch() {
+            if (shelfEdit) return;
+            searchOpen = true;
+            searchModal.classList.add('active');
+            refreshSearchNav(document.getElementById('searchInput'));
+        }
+        function closeSearch() {
+            searchOpen = false;
+            searchModal.classList.remove('active');
+            setMainFocus(mainNavItems[curIndex]);
+        }
+        function runSearch() {
+            var query = document.getElementById('searchInput').value.trim();
+            var status = document.getElementById('searchStatus');
+            var list = document.getElementById('searchResults');
+            if (!query) return;
+            if (!hasTmdbKey()) { status.textContent = t('Add a free TMDB key in Customize to search.'); return; }
+            if (typeof fetch !== 'function') { status.textContent = t('Search is unavailable on this TV.'); return; }
+            var seq = ++searchSeq;
+            status.textContent = t('Searching…');
+            list.innerHTML = '';
+            var locale = LANG_LOCALES[currentLang()] || 'en-US';
+            fetch(tmdbUrl('/search/multi', 'include_adult=false&language=' + locale + '&query=' + encodeURIComponent(query)), { headers: tmdbHeaders() })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    var hits = (data.results || []).filter(function(r) { return r.media_type === 'movie' || r.media_type === 'tv'; }).slice(0, 6);
+                    return Promise.all(hits.map(function(r) { return fetchProviders(r.media_type, r.id); }))
+                        .then(function(lists) { return { hits: hits, lists: lists }; });
+                })
+                .then(function(found) {
+                    if (seq !== searchSeq) return;
+                    status.textContent = found.hits.length ? '' : t('Nothing found for “%s”.', query);
+                    found.hits.forEach(function(r, i) {
+                        var providers = found.lists[i];
+                        var playable = arrFind(providers, function(p) { return !!p.app; });
+                        var year = String(r.release_date || r.first_air_date || '').slice(0, 4);
+                        var btn = document.createElement('button');
+                        btn.className = 'search-result search-nav';
+                        // Titles and provider names come from TMDB, so they are set as text.
+                        var title = document.createElement('div');
+                        title.className = 'search-result-title';
+                        title.textContent = (r.title || r.name || '') + (year ? ' (' + year + ')' : '') + ' · ' + t(r.media_type === 'tv' ? 'Series' : 'Movie');
+                        var sub = document.createElement('div');
+                        sub.className = 'search-result-sub';
+                        sub.textContent = providers.length
+                            ? (playable ? t('Open in %s', playable.name) + ' · ' : '') + providers.map(function(p) { return p.name; }).join(', ')
+                            : t('Not streaming in your region');
+                        btn.appendChild(title);
+                        btn.appendChild(sub);
+                        btn.addEventListener('click', function() {
+                            if (playable) { closeSearch(); launchApp(playable.app); }
+                            else showToast(t('No app on this TV streams this title.'), 5000);
+                        });
+                        btn.addEventListener('mouseenter', function() { setSearchFocus(btn); });
+                        list.appendChild(btn);
+                    });
+                    refreshSearchNav(list.firstChild || document.getElementById('searchInput'));
+                })
+                .catch(function() {
+                    if (seq === searchSeq) status.textContent = t('Search failed. Check the TMDB key and your connection.');
+                });
+        }
+        document.getElementById('searchBtn').addEventListener('click', openSearch);
+        document.getElementById('searchBtn').addEventListener('mouseenter', function() { setMainFocus(document.getElementById('searchBtn')); });
+        document.getElementById('searchGoBtn').addEventListener('click', runSearch);
+        document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
+
         // --- Sleep Timer: turns the TV off through SSAP when the time runs out ---
         var SLEEP_STEPS = [0, 15, 30, 60, 90, 120];
         var sleepEndsAt = 0;
@@ -3198,7 +3437,7 @@
         document.addEventListener('mousedown', markActivity);
 
         setInterval(function() {
-            if (!screensaverOn && !modalOpen && !drawerOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
+            if (!screensaverOn && !modalOpen && !drawerOpen && !searchOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
                 enterScreensaver();
             }
         }, 10000);
@@ -3303,6 +3542,25 @@
                     } else return;
                     e.preventDefault(); return;
                 }
+            }
+
+            if (searchOpen) {
+                if (e.keyCode === 461 || key === 'Escape' || key === 'GoBack') {
+                    closeSearch();
+                    e.preventDefault();
+                } else if (key === 'ArrowDown' || (key === 'ArrowRight' && document.activeElement.tagName !== 'INPUT')) {
+                    setSearchFocus(searchNavItems[(searchIndex + 1) % searchNavItems.length]);
+                    e.preventDefault();
+                } else if (key === 'ArrowUp' || (key === 'ArrowLeft' && document.activeElement.tagName !== 'INPUT')) {
+                    setSearchFocus(searchNavItems[(searchIndex - 1 + searchNavItems.length) % searchNavItems.length]);
+                    e.preventDefault();
+                } else if (key === 'Enter') {
+                    var current = searchNavItems[searchIndex];
+                    if (current && current.tagName === 'INPUT') runSearch();
+                    else if (current) current.click();
+                    e.preventDefault();
+                }
+                return;
             }
 
             // Back button on LG Magic Remote (461) or Escape
