@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Free My TV · Phone Setup</title>
+    <style>
+        :root { color-scheme: dark; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b0f19; color: #f5f5f7; }
+        main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+        h1 { font-size: 22px; margin: 4px 0 4px; }
+        h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #98989f; margin: 26px 0 10px; }
+        p { color: #c7c7cc; line-height: 1.5; }
+        .status { padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.06); margin: 14px 0; }
+        .status.ok { background: rgba(48,209,88,0.16); }
+        .status.err { background: rgba(255,69,58,0.16); }
+        ul { list-style: none; padding: 0; margin: 0; }
+        li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); margin-bottom: 8px; }
+        li label { flex: 1; display: flex; align-items: center; gap: 10px; }
+        li input[type=checkbox] { width: 22px; height: 22px; }
+        li button { width: 40px; height: 36px; border-radius: 10px; border: 0; background: rgba(255,255,255,0.12); color: inherit; font-size: 18px; }
+        .field { margin-bottom: 14px; }
+        .field label { display: block; font-size: 14px; color: #98989f; margin-bottom: 6px; }
+        .field select, .field input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: #161b28; color: inherit; }
+        .send { width: 100%; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 14px; background: #0a84ff; color: #fff; margin-top: 18px; }
+        .send:disabled { opacity: 0.5; }
+        .count { color: #98989f; font-size: 14px; }
+    </style>
+</head>
+<body>
+<main>
+    <h1 id="title">Free My TV · Phone Setup</h1>
+    <div class="status" id="status">Loading…</div>
+    <form id="form" hidden>
+        <h2 id="appsTitle">Shelf apps</h2>
+        <p class="count" id="appsHint"></p>
+        <ul id="apps"></ul>
+
+        <h2 id="prefsTitle">Preferences</h2>
+        <div class="field"><label for="city" id="cityLabel">City (weather)</label><input id="city" maxlength="60" autocomplete="off"></div>
+        <div class="field"><label for="lang" id="langLabel">Language</label>
+            <select id="lang">
+                <option value="auto" data-t="Auto (TV language)">Auto (TV language)</option>
+                <option value="en">English</option><option value="pt">Português (Brasil)</option>
+                <option value="es">Español</option><option value="de">Deutsch</option><option value="fr">Français</option>
+            </select></div>
+        <div class="field"><label for="theme" id="themeLabel">Theme</label>
+            <select id="theme">
+                <option value="auto" data-t="Auto (follows sunset)">Auto (follows sunset)</option>
+                <option value="night" data-t="Deep Midnight">Deep Midnight</option>
+                <option value="oled" data-t="Pure OLED Black">Pure OLED Black</option>
+                <option value="day" data-t="Daylight Blue">Daylight Blue</option>
+            </select></div>
+        <div class="field"><label for="clockFormat" id="clockLabel">Clock</label>
+            <select id="clockFormat"><option value="24h">24h (20:30)</option><option value="12h">12h (8:30 PM)</option></select></div>
+        <div class="field"><label for="nightMode" id="nightLabel">Night mode</label>
+            <select id="nightMode">
+                <option value="off" data-t="Off">Off</option>
+                <option value="on" data-t="Always on">Always on</option>
+                <option value="auto" data-t="After sunset">After sunset</option>
+            </select></div>
+        <div class="field"><label for="textSize" id="sizeLabel">Text size</label>
+            <select id="textSize">
+                <option value="normal" data-t="Normal">Normal</option>
+                <option value="large" data-t="Large">Large</option>
+                <option value="xlarge" data-t="Extra large">Extra large</option>
+            </select></div>
+        <button class="send" id="send" type="submit">Send to TV</button>
+    </form>
+</main>
+<script>
+// Free My TV companion: reads the TV's app list from a one-time ntfy.sh channel named in
+// the URL fragment (never sent to this web server) and publishes the chosen settings back.
+(function () {
+    var NTFY = 'https://ntfy.sh/';
+    var MAX_APPS = 8;
+    var STR = {
+        pt: { 'Free My TV · Phone Setup': 'Free My TV · Configurar pelo celular', 'Loading…': 'Carregando…', 'Shelf apps': 'Apps da prateleira',
+              'Preferences': 'Preferências', 'City (weather)': 'Cidade (clima)', 'Language': 'Idioma', 'Theme': 'Tema', 'Clock': 'Relógio',
+              'Night mode': 'Modo noturno', 'Text size': 'Tamanho do texto', 'Send to TV': 'Enviar para a TV', 'Auto (TV language)': 'Auto (idioma da TV)',
+              'Auto (follows sunset)': 'Auto (segue o pôr do sol)', 'Deep Midnight': 'Meia-noite', 'Pure OLED Black': 'Preto OLED puro', 'Daylight Blue': 'Azul diurno',
+              'Off': 'Desligado', 'Always on': 'Sempre ligado', 'After sunset': 'Depois do pôr do sol', 'Normal': 'Normal', 'Large': 'Grande', 'Extra large': 'Extra grande',
+              'Pick up to %s apps and order them with the arrows.': 'Escolha até %s apps e ordene com as setas.', 'Sending…': 'Enviando…',
+              'Sent! Check your TV.': 'Enviado! Confira a TV.', 'Could not send. Check your connection and try again.': 'Não foi possível enviar. Confira a conexão e tente de novo.',
+              'This link is invalid. Open Customize → Set up from phone on the TV and scan the new code.': 'Este link é inválido. Abra Personalizar → Configurar pelo celular na TV e leia o novo código.',
+              'The TV is not sharing its apps right now. Open the QR code on the TV again.': 'A TV não está compartilhando os apps agora. Abra o QR code na TV de novo.',
+              'Choose at least one app.': 'Escolha pelo menos um app.', 'Move up': 'Subir', 'Move down': 'Descer' },
+        es: { 'Free My TV · Phone Setup': 'Free My TV · Configurar desde el móvil', 'Loading…': 'Cargando…', 'Shelf apps': 'Apps de la estantería',
+              'Preferences': 'Preferencias', 'City (weather)': 'Ciudad (clima)', 'Language': 'Idioma', 'Theme': 'Tema', 'Clock': 'Reloj',
+              'Night mode': 'Modo nocturno', 'Text size': 'Tamaño del texto', 'Send to TV': 'Enviar a la TV', 'Auto (TV language)': 'Auto (idioma de la TV)',
+              'Auto (follows sunset)': 'Auto (sigue el atardecer)', 'Deep Midnight': 'Medianoche', 'Pure OLED Black': 'Negro OLED puro', 'Daylight Blue': 'Azul diurno',
+              'Off': 'Desactivado', 'Always on': 'Siempre activado', 'After sunset': 'Después del atardecer', 'Normal': 'Normal', 'Large': 'Grande', 'Extra large': 'Extra grande',
+              'Pick up to %s apps and order them with the arrows.': 'Elige hasta %s apps y ordénalas con las flechas.', 'Sending…': 'Enviando…',
+              'Sent! Check your TV.': '¡Enviado! Mira tu TV.', 'Could not send. Check your connection and try again.': 'No se pudo enviar. Revisa la conexión e inténtalo de nuevo.',
+              'This link is invalid. Open Customize → Set up from phone on the TV and scan the new code.': 'Este enlace no es válido. Abre Personalizar → Configurar desde el móvil en la TV y escanea el nuevo código.',
+              'The TV is not sharing its apps right now. Open the QR code on the TV again.': 'La TV no está compartiendo sus apps ahora. Abre el código QR en la TV de nuevo.',
+              'Choose at least one app.': 'Elige al menos una app.', 'Move up': 'Subir', 'Move down': 'Bajar' },
+        de: { 'Free My TV · Phone Setup': 'Free My TV · Per Handy einrichten', 'Loading…': 'Lädt…', 'Shelf apps': 'Regal-Apps',
+              'Preferences': 'Einstellungen', 'City (weather)': 'Stadt (Wetter)', 'Language': 'Sprache', 'Theme': 'Design', 'Clock': 'Uhr',
+              'Night mode': 'Nachtmodus', 'Text size': 'Textgröße', 'Send to TV': 'An TV senden', 'Auto (TV language)': 'Auto (TV-Sprache)',
+              'Auto (follows sunset)': 'Auto (folgt dem Sonnenuntergang)', 'Deep Midnight': 'Mitternacht', 'Pure OLED Black': 'Reines OLED-Schwarz', 'Daylight Blue': 'Tageslicht-Blau',
+              'Off': 'Aus', 'Always on': 'Immer an', 'After sunset': 'Nach Sonnenuntergang', 'Normal': 'Normal', 'Large': 'Groß', 'Extra large': 'Extra groß',
+              'Pick up to %s apps and order them with the arrows.': 'Wähle bis zu %s Apps und sortiere sie mit den Pfeilen.', 'Sending…': 'Wird gesendet…',
+              'Sent! Check your TV.': 'Gesendet! Schau auf den Fernseher.', 'Could not send. Check your connection and try again.': 'Senden fehlgeschlagen. Verbindung prüfen und erneut versuchen.',
+              'This link is invalid. Open Customize → Set up from phone on the TV and scan the new code.': 'Dieser Link ist ungültig. Öffne Anpassen → Per Handy einrichten am Fernseher und scanne den neuen Code.',
+              'The TV is not sharing its apps right now. Open the QR code on the TV again.': 'Der Fernseher teilt gerade keine Apps. Öffne den QR-Code am Fernseher erneut.',
+              'Choose at least one app.': 'Wähle mindestens eine App.', 'Move up': 'Nach oben', 'Move down': 'Nach unten' },
+        fr: { 'Free My TV · Phone Setup': 'Free My TV · Configurer depuis le téléphone', 'Loading…': 'Chargement…', 'Shelf apps': 'Applis de l’étagère',
+              'Preferences': 'Préférences', 'City (weather)': 'Ville (météo)', 'Language': 'Langue', 'Theme': 'Thème', 'Clock': 'Horloge',
+              'Night mode': 'Mode nuit', 'Text size': 'Taille du texte', 'Send to TV': 'Envoyer à la TV', 'Auto (TV language)': 'Auto (langue de la TV)',
+              'Auto (follows sunset)': 'Auto (suit le coucher du soleil)', 'Deep Midnight': 'Minuit', 'Pure OLED Black': 'Noir OLED pur', 'Daylight Blue': 'Bleu jour',
+              'Off': 'Désactivé', 'Always on': 'Toujours activé', 'After sunset': 'Après le coucher du soleil', 'Normal': 'Normal', 'Large': 'Grand', 'Extra large': 'Très grand',
+              'Pick up to %s apps and order them with the arrows.': 'Choisissez jusqu’à %s applis et ordonnez-les avec les flèches.', 'Sending…': 'Envoi…',
+              'Sent! Check your TV.': 'Envoyé ! Regardez la TV.', 'Could not send. Check your connection and try again.': 'Échec de l’envoi. Vérifiez la connexion et réessayez.',
+              'This link is invalid. Open Customize → Set up from phone on the TV and scan the new code.': 'Ce lien est invalide. Ouvrez Personnaliser → Configurer depuis le téléphone sur la TV et scannez le nouveau code.',
+              'The TV is not sharing its apps right now. Open the QR code on the TV again.': 'La TV ne partage pas ses applis pour le moment. Rouvrez le code QR sur la TV.',
+              'Choose at least one app.': 'Choisissez au moins une appli.', 'Move up': 'Monter', 'Move down': 'Descendre' }
+    };
+
+    var params = {};
+    location.hash.replace(/^#/, '').split('&').forEach(function (pair) {
+        var i = pair.indexOf('=');
+        if (i > 0) params[decodeURIComponent(pair.slice(0, i))] = decodeURIComponent(pair.slice(i + 1));
+    });
+    var lang = STR[params.l] ? params.l : ((navigator.language || 'en').slice(0, 2).toLowerCase());
+    function t(text) {
+        var d = STR[lang];
+        var out = d && d[text] ? d[text] : text;
+        for (var i = 1; i < arguments.length; i++) out = out.replace('%s', arguments[i]);
+        return out;
+    }
+    function $(id) { return document.getElementById(id); }
+    function setStatus(text, kind) {
+        $('status').textContent = text;
+        $('status').className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    document.documentElement.lang = lang;
+    document.title = t('Free My TV · Phone Setup');
+    [['title', 'Free My TV · Phone Setup'], ['appsTitle', 'Shelf apps'], ['prefsTitle', 'Preferences'], ['cityLabel', 'City (weather)'],
+     ['langLabel', 'Language'], ['themeLabel', 'Theme'], ['clockLabel', 'Clock'], ['nightLabel', 'Night mode'], ['sizeLabel', 'Text size'],
+     ['send', 'Send to TV']].forEach(function (p) { $(p[0]).textContent = t(p[1]); });
+    Array.prototype.forEach.call(document.querySelectorAll('option[data-t]'), function (o) { o.textContent = t(o.getAttribute('data-t')); });
+    $('appsHint').textContent = t('Pick up to %s apps and order them with the arrows.', MAX_APPS);
+    setStatus(t('Loading…'));
+
+    var topic = params.t || '';
+    if (!/^fmtv-[a-z0-9]{24}$/.test(topic)) {
+        setStatus(t('This link is invalid. Open Customize → Set up from phone on the TV and scan the new code.'), 'err');
+        return;
+    }
+
+    var order = [];      // app ids in shelf order, chosen first
+    var chosen = {};
+    var titles = {};
+
+    function renderApps() {
+        var list = $('apps');
+        list.innerHTML = '';
+        order.forEach(function (id, index) {
+            var li = document.createElement('li');
+            var label = document.createElement('label');
+            var box = document.createElement('input');
+            box.type = 'checkbox';
+            box.checked = !!chosen[id];
+            box.addEventListener('change', function () {
+                var count = order.filter(function (x) { return chosen[x]; }).length;
+                if (box.checked && count >= MAX_APPS) { box.checked = false; return; }
+                chosen[id] = box.checked;
+            });
+            var name = document.createElement('span');
+            name.textContent = titles[id]; // app titles come from the TV, so they are set as text
+            label.appendChild(box);
+            label.appendChild(name);
+            li.appendChild(label);
+            [[-1, '↑', 'Move up'], [1, '↓', 'Move down']].forEach(function (b) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = b[1];
+                btn.setAttribute('aria-label', t(b[2]));
+                btn.disabled = (b[0] < 0 && index === 0) || (b[0] > 0 && index === order.length - 1);
+                btn.addEventListener('click', function () {
+                    var j = index + b[0];
+                    order.splice(index, 1);
+                    order.splice(j, 0, id);
+                    renderApps();
+                });
+                li.appendChild(btn);
+            });
+            list.appendChild(li);
+        });
+    }
+
+    function loadCatalog(catalog) {
+        var s = catalog.settings || {};
+        (catalog.apps || []).forEach(function (a) {
+            if (a && typeof a.id === 'string' && typeof a.title === 'string') titles[a.id] = a.title;
+        });
+        (s.favorites || []).forEach(function (id) {
+            if (titles[id] && order.indexOf(id) === -1) { order.push(id); chosen[id] = true; }
+        });
+        Object.keys(titles).forEach(function (id) { if (order.indexOf(id) === -1) order.push(id); });
+        $('city').value = typeof s.city === 'string' ? s.city : '';
+        ['lang', 'theme', 'clockFormat', 'nightMode', 'textSize'].forEach(function (f) { if (s[f]) $(f).value = s[f]; });
+        renderApps();
+        $('form').hidden = false;
+        setStatus('');
+        $('status').hidden = true;
+    }
+
+    // The TV publishes its catalog to the channel when the QR code opens; read the latest one.
+    fetch(NTFY + topic + '/json?poll=1')
+        .then(function (res) { return res.text(); })
+        .then(function (text) {
+            var latest = null;
+            text.split('\n').forEach(function (line) {
+                if (!line) return;
+                try {
+                    var ev = JSON.parse(line);
+                    var body = ev.event === 'message' ? JSON.parse(ev.message) : null;
+                    if (body && body.type === 'fmtv-catalog' && body.v === 1) latest = body;
+                } catch (e) {}
+            });
+            if (latest) loadCatalog(latest);
+            else setStatus(t('The TV is not sharing its apps right now. Open the QR code on the TV again.'), 'err');
+        })
+        .catch(function () { setStatus(t('Could not send. Check your connection and try again.'), 'err'); });
+
+    $('form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var favorites = order.filter(function (id) { return chosen[id]; }).slice(0, MAX_APPS);
+        $('status').hidden = false;
+        if (!favorites.length) { setStatus(t('Choose at least one app.'), 'err'); return; }
+        var payload = {
+            type: 'fmtv-settings', v: 1,
+            settings: {
+                favorites: favorites, city: $('city').value.trim().slice(0, 60), lang: $('lang').value, theme: $('theme').value,
+                clockFormat: $('clockFormat').value, nightMode: $('nightMode').value, textSize: $('textSize').value
+            }
+        };
+        $('send').disabled = true;
+        setStatus(t('Sending…'));
+        fetch(NTFY + topic, { method: 'POST', body: JSON.stringify(payload) })
+            .then(function (res) {
+                if (!res.ok) throw new Error(res.status);
+                setStatus(t('Sent! Check your TV.'), 'ok');
+            })
+            .catch(function () { setStatus(t('Could not send. Check your connection and try again.'), 'err'); })
+            .then(function () { $('send').disabled = false; });
+    });
+})();
+</script>
+</body>
+</html>

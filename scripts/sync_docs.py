@@ -2,7 +2,7 @@
 """
 Free My TV for webOS - keep the docs/ live preview in sync with app/.
 
-docs/index.html is a verbatim copy of app/index.html (served by GitHub Pages),
+docs/index.html and docs/qrcode.js are verbatim copies of app/ (served by GitHub Pages),
 and docs/assets/brands mirrors app/assets/brands. Run this after editing the
 app; `python scripts/sync_docs.py --check` exits non-zero if they differ (CI).
 """
@@ -20,6 +20,7 @@ DOCS = os.path.join(REPO_DIR, "docs")
 def mirrored_files():
     """Yield (src, dst) pairs that docs/ must mirror from app/."""
     yield os.path.join(APP, "index.html"), os.path.join(DOCS, "index.html")
+    yield os.path.join(APP, "qrcode.js"), os.path.join(DOCS, "qrcode.js")
     brands = os.path.join(APP, "assets", "brands")
     for name in sorted(os.listdir(brands)):
         yield os.path.join(brands, name), os.path.join(DOCS, "assets", "brands", name)

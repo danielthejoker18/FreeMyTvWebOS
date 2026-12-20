@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Free My TV</title>
     <script src="webOSTV.js"></script>
+    <script src="qrcode.js"></script>
     <style>
         :root {
             --bg-gradient: radial-gradient(circle at 50% -10%, #171d33 0%, #0a0e1a 55%, #04060a 100%);
@@ -996,6 +997,14 @@
         .search-result-sub { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
         .search-status { color: var(--text-secondary); }
 
+        /* --- Phone setup (QR code) --- */
+        .phone-setup { display: flex; gap: 28px; align-items: center; }
+        .phone-qr { background: #fff; border-radius: 16px; padding: 10px; line-height: 0; min-width: 120px; min-height: 120px; }
+        .phone-qr img { display: block; }
+        .phone-steps { color: var(--text-secondary); font-size: 16px; line-height: 1.6; }
+        .phone-url { font-size: 13px; word-break: break-all; margin-top: 10px; color: var(--text-secondary); }
+        .phone-status { margin-top: 14px; font-weight: 700; }
+
         /* --- Night mode: dims and warms this screen (the TV backlight is not changed) --- */
         .night-overlay {
             position: fixed;
@@ -1274,6 +1283,7 @@
 
             <div class="modal-actions">
                 <span class="modal-version" id="appVersion"></span>
+                <button class="btn-secondary modal-nav" id="phoneSetupBtn">📱 Set up from phone</button>
                 <button class="btn-secondary modal-nav" id="resetDefaultBtn">Reset Defaults</button>
                 <button class="btn-secondary modal-nav" id="closeModalBtn">Cancel</button>
                 <button class="btn-primary modal-nav" id="saveModalBtn">Save & Apply</button>
@@ -1296,6 +1306,28 @@
             <div class="search-results" id="searchResults"></div>
             <div class="modal-actions">
                 <button class="btn-secondary search-nav" id="closeSearchBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Setup (QR code + ntfy.sh relay) -->
+    <div class="modal-backdrop" id="phoneModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Set up from your phone</div>
+                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+            </div>
+            <div class="phone-setup">
+                <div class="phone-qr" id="phoneQr"></div>
+                <div>
+                    <div class="phone-steps">Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.</div>
+                    <div class="phone-steps">Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.</div>
+                    <div class="phone-url" id="phoneUrl"></div>
+                    <div class="phone-status" id="phoneStatus" aria-live="polite"></div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="closePhoneBtn">Close</button>
             </div>
         </div>
     </div>
@@ -2069,6 +2101,53 @@
                 'The Wake-on-LAN webhook answered with an error.': 'Le webhook Wake-on-LAN a renvoyé une erreur.',
                 'Could not reach the Wake-on-LAN webhook.': 'Impossible de joindre le webhook Wake-on-LAN.',
                 'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Vérifiez l’URL Wake-on-LAN (http:// ou https://) et l’adresse MAC.'
+            }
+        });
+
+        addStrings({
+            pt: {
+                '📱 Set up from phone': '📱 Configurar pelo celular',
+                'Set up from your phone': 'Configure pelo celular',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Leia o código com a câmera do celular, escolha seus apps e preferências e toque em Enviar para a TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'As configurações passam pelo ntfy.sh em um canal aleatório de uso único. Sua chave do TMDB nunca é enviada.',
+                'Settings received from your phone.': 'Configurações recebidas do celular.',
+                'Phone setup is unavailable on this TV.': 'A configuração pelo celular não está disponível nesta TV.',
+                'Preparing…': 'Preparando…',
+                'Waiting for your phone…': 'Aguardando o celular…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'Não foi possível acessar o ntfy.sh. Confira a conexão e tente de novo.'
+            },
+            es: {
+                '📱 Set up from phone': '📱 Configurar desde el móvil',
+                'Set up from your phone': 'Configura desde tu móvil',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Escanea el código con la cámara del móvil, elige tus apps y preferencias y toca Enviar a la TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Los ajustes pasan por ntfy.sh en un canal aleatorio de un solo uso. Tu clave de TMDB nunca se envía.',
+                'Settings received from your phone.': 'Ajustes recibidos del móvil.',
+                'Phone setup is unavailable on this TV.': 'La configuración desde el móvil no está disponible en esta TV.',
+                'Preparing…': 'Preparando…',
+                'Waiting for your phone…': 'Esperando el móvil…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'No se pudo contactar ntfy.sh. Revisa la conexión e inténtalo de nuevo.'
+            },
+            de: {
+                '📱 Set up from phone': '📱 Per Handy einrichten',
+                'Set up from your phone': 'Per Handy einrichten',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Scanne den Code mit der Handykamera, wähle Apps und Einstellungen und tippe auf An TV senden.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Einstellungen laufen über ntfy.sh auf einem zufälligen Einmal-Kanal. Dein TMDB-Schlüssel wird nie gesendet.',
+                'Settings received from your phone.': 'Einstellungen vom Handy empfangen.',
+                'Phone setup is unavailable on this TV.': 'Die Handy-Einrichtung ist auf diesem Fernseher nicht verfügbar.',
+                'Preparing…': 'Wird vorbereitet…',
+                'Waiting for your phone…': 'Warte auf dein Handy…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'ntfy.sh nicht erreichbar. Verbindung prüfen und erneut versuchen.'
+            },
+            fr: {
+                '📱 Set up from phone': '📱 Configurer depuis le téléphone',
+                'Set up from your phone': 'Configurez depuis votre téléphone',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Scannez le code avec l’appareil photo, choisissez vos applis et préférences, puis touchez Envoyer à la TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Les réglages passent par ntfy.sh sur un canal aléatoire à usage unique. Votre clé TMDB n’est jamais envoyée.',
+                'Settings received from your phone.': 'Réglages reçus du téléphone.',
+                'Phone setup is unavailable on this TV.': 'La configuration par téléphone est indisponible sur cette TV.',
+                'Preparing…': 'Préparation…',
+                'Waiting for your phone…': 'En attente du téléphone…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'Impossible de joindre ntfy.sh. Vérifiez la connexion et réessayez.'
             }
         });
 
@@ -3059,6 +3138,163 @@
         document.getElementById('searchGoBtn').addEventListener('click', runSearch);
         document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
 
+        // --- Phone Setup: a QR code opens a companion page; settings come back via ntfy.sh ---
+        // The TV cannot accept incoming connections without root, so both sides meet on a
+        // random one-time ntfy.sh channel. The TMDB key is never published.
+        var NTFY_BASE = 'https://ntfy.sh/';
+        var COMPANION_URL = 'https://danielthejoker18.github.io/FreeMyTvWebOS/companion.html';
+        var phoneModal = document.getElementById('phoneModal');
+        var closePhoneBtn = document.getElementById('closePhoneBtn');
+        var phoneOpen = false;
+        var phoneTopic = '';
+        var phoneSource = null;
+        var phonePollTimer = null;
+        var phoneSeen = {};
+        var REMOTE_CHOICES = {
+            theme: ['auto', 'night', 'oled', 'day'], clockFormat: ['24h', '12h'], nightMode: ['off', 'on', 'auto'],
+            lang: ['auto', 'en', 'pt', 'es', 'de', 'fr'], textSize: ['normal', 'large', 'xlarge']
+        };
+
+        function randomTopic() {
+            var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            var out = 'fmtv-';
+            var cryptoObj = window.crypto || window.msCrypto;
+            var bytes = [];
+            if (cryptoObj && cryptoObj.getRandomValues) {
+                var buf = new Uint8Array(24);
+                cryptoObj.getRandomValues(buf);
+                for (var i = 0; i < buf.length; i++) bytes.push(buf[i]);
+            } else {
+                for (var j = 0; j < 24; j++) bytes.push(Math.floor(Math.random() * 256));
+            }
+            for (var k = 0; k < bytes.length; k++) out += chars.charAt(bytes[k] % chars.length);
+            return out;
+        }
+
+        function phoneCatalog() {
+            return {
+                type: 'fmtv-catalog', v: 1,
+                apps: state.catalog.slice(0, 60).map(function(app) {
+                    return { id: app.id, title: devicePreset(app, state.hdmiDevices).title || app.title };
+                }),
+                settings: {
+                    favorites: state.favorites.slice(), city: state.city, theme: state.theme, clockFormat: state.clockFormat,
+                    nightMode: state.nightMode, lang: state.lang, textSize: state.textSize
+                }
+            };
+        }
+
+        function applyRemoteSettings(s) {
+            if (!s || typeof s !== 'object') return;
+            var ids = {};
+            state.catalog.forEach(function(app) { ids[app.id] = 1; });
+            if (Array.isArray(s.favorites)) {
+                var picked = [];
+                s.favorites.forEach(function(id) {
+                    if (typeof id === 'string' && ids[id] && picked.indexOf(id) === -1 && picked.length < 8) picked.push(id);
+                });
+                if (picked.length) state.favorites = picked;
+            }
+            for (var field in REMOTE_CHOICES) {
+                if (Object.prototype.hasOwnProperty.call(REMOTE_CHOICES, field) && REMOTE_CHOICES[field].indexOf(s[field]) !== -1) state[field] = s[field];
+            }
+            if (typeof s.city === 'string') state.city = s.city.replace(/^\s+|\s+$/g, '').slice(0, 60);
+            try {
+                localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
+                localStorage.setItem('fmtv_city', state.city);
+                localStorage.setItem('fmtv_theme', state.theme);
+                localStorage.setItem('fmtv_clock_format', state.clockFormat);
+                localStorage.setItem('fmtv_night_mode', state.nightMode);
+                localStorage.setItem('fmtv_lang', state.lang);
+                localStorage.setItem('fmtv_text_size', state.textSize);
+            } catch (e) {}
+            saveActiveProfile();
+            closePhoneSetup();
+            applyStaticTranslations();
+            applyTextSize();
+            renderAppsShelf();
+            applyTheme();
+            updateClock();
+            renderProfileButton();
+            renderSleepButton();
+            fetchWeather();
+            fetchTrendingPicks();
+            showToast(t('Settings received from your phone.'), 5000);
+        }
+
+        function handlePhoneMessage(raw) {
+            var event;
+            try { event = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
+            if (!event || event.event !== 'message' || event.topic !== phoneTopic || phoneSeen[event.id]) return;
+            phoneSeen[event.id] = 1;
+            var body;
+            try { body = JSON.parse(event.message); } catch (e) { return; }
+            if (body && body.type === 'fmtv-settings' && body.v === 1) applyRemoteSettings(body.settings);
+        }
+
+        function pollPhoneTopic() {
+            var topic = phoneTopic;
+            fetch(NTFY_BASE + topic + '/json?poll=1&since=10m')
+                .then(function(res) { return res.text(); })
+                .then(function(text) {
+                    if (topic !== phoneTopic) return;
+                    text.split('\n').forEach(function(line) { if (line) handlePhoneMessage(line); });
+                })
+                .catch(function() {});
+        }
+
+        function openPhoneSetup() {
+            var status = document.getElementById('phoneStatus');
+            var qrBox = document.getElementById('phoneQr');
+            if (typeof qrcode !== 'function' || typeof fetch !== 'function') {
+                showToast(t('Phone setup is unavailable on this TV.'), 5000);
+                return;
+            }
+            if (modalOpen) closeSettingsModal();
+            phoneTopic = randomTopic();
+            phoneSeen = {};
+            var url = COMPANION_URL + '#t=' + phoneTopic + '&l=' + currentLang();
+            var qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            qrBox.innerHTML = qr.createImgTag(5, 4);
+            document.getElementById('phoneUrl').textContent = url;
+            status.textContent = t('Preparing…');
+            phoneOpen = true;
+            phoneModal.classList.add('active');
+            closePhoneBtn.classList.add('focused');
+            closePhoneBtn.focus();
+
+            var topic = phoneTopic;
+            fetch(NTFY_BASE + topic, { method: 'POST', body: JSON.stringify(phoneCatalog()) })
+                .then(function(res) {
+                    if (topic !== phoneTopic) return;
+                    status.textContent = res.ok ? t('Waiting for your phone…') : t('Could not reach ntfy.sh. Check the connection and try again.');
+                })
+                .catch(function() { if (topic === phoneTopic) status.textContent = t('Could not reach ntfy.sh. Check the connection and try again.'); });
+
+            if (typeof window.EventSource === 'function') {
+                phoneSource = new EventSource(NTFY_BASE + topic + '/sse');
+                phoneSource.onmessage = function(ev) { handlePhoneMessage(ev.data); };
+            } else {
+                phonePollTimer = setInterval(pollPhoneTopic, 4000);
+            }
+        }
+
+        function closePhoneSetup() {
+            if (!phoneOpen) return;
+            phoneOpen = false;
+            phoneTopic = '';
+            if (phoneSource) { try { phoneSource.close(); } catch (e) {} phoneSource = null; }
+            clearInterval(phonePollTimer);
+            phonePollTimer = null;
+            phoneModal.classList.remove('active');
+            closePhoneBtn.classList.remove('focused');
+            setMainFocus(mainNavItems[curIndex]);
+        }
+        document.getElementById('phoneSetupBtn').addEventListener('click', openPhoneSetup);
+        closePhoneBtn.addEventListener('click', closePhoneSetup);
+
         // --- Sleep Timer: turns the TV off through SSAP when the time runs out ---
         var SLEEP_STEPS = [0, 15, 30, 60, 90, 120];
         var sleepEndsAt = 0;
@@ -3508,7 +3744,7 @@
         document.addEventListener('mousedown', markActivity);
 
         setInterval(function() {
-            if (!screensaverOn && !modalOpen && !drawerOpen && !searchOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
+            if (!screensaverOn && !modalOpen && !drawerOpen && !searchOpen && !phoneOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
                 enterScreensaver();
             }
         }, 10000);
@@ -3625,6 +3861,14 @@
                     } else return;
                     e.preventDefault(); return;
                 }
+            }
+
+            if (phoneOpen) {
+                if (e.keyCode === 461 || key === 'Escape' || key === 'GoBack' || key === 'Enter') {
+                    closePhoneSetup();
+                    e.preventDefault();
+                }
+                return;
             }
 
             if (searchOpen) {
