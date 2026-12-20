@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Free My TV</title>
     <script src="webOSTV.js"></script>
+    <script src="qrcode.js"></script>
     <style>
         :root {
             --bg-gradient: radial-gradient(circle at 50% -10%, #171d33 0%, #0a0e1a 55%, #04060a 100%);
@@ -952,6 +953,68 @@
             color: rgba(255, 255, 255, 0.4);
             margin-top: 6px;
         }
+
+        /* --- Remote color-key hints (red/green/yellow/blue open the first four tiles) --- */
+        .color-key {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+        }
+        .color-key.ck-red { background: #ff453a; }
+        .color-key.ck-green { background: #30d158; }
+        .color-key.ck-yellow { background: #ffd60a; }
+        .color-key.ck-blue { background: #0a84ff; }
+
+        /* --- Continue watching shortcuts --- */
+        .continue-row {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
+            margin-right: 12px;
+        }
+        .continue-row .header-btn { white-space: nowrap; }
+
+        /* --- Unified search ("Where to watch") --- */
+        .search-row { display: flex; gap: 12px; }
+        .search-row .field-input { flex: 1; }
+        .search-results { display: flex; flex-direction: column; gap: 10px; }
+        .search-result {
+            text-align: left;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font: inherit;
+            cursor: pointer;
+        }
+        .search-result.focused, .search-result:focus { border-color: #0a84ff; background: rgba(10, 132, 255, 0.18); outline: none; }
+        .search-result-title { font-size: 18px; font-weight: 700; }
+        .search-result-sub { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
+        .search-status { color: var(--text-secondary); }
+
+        /* --- Phone setup (QR code) --- */
+        .phone-setup { display: flex; gap: 28px; align-items: center; }
+        .phone-qr { background: #fff; border-radius: 16px; padding: 10px; line-height: 0; min-width: 120px; min-height: 120px; }
+        .phone-qr img { display: block; }
+        .phone-steps { color: var(--text-secondary); font-size: 16px; line-height: 1.6; }
+        .phone-url { font-size: 13px; word-break: break-all; margin-top: 10px; color: var(--text-secondary); }
+        .phone-status { margin-top: 14px; font-weight: 700; }
+
+        /* --- Night mode: dims and warms this screen (the TV backlight is not changed) --- */
+        .night-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(30, 12, 0, 0.45);
+            pointer-events: none;
+            z-index: 9000;
+            display: none;
+        }
+        .night-overlay.active { display: block; }
     </style>
     <script>
         // CSS custom properties need Chromium 49+; webOS 3.x ships Chromium 38.
@@ -1023,6 +1086,7 @@
 <body>
     <div class="ambient-glow" id="ambientGlow"></div>
     <div class="toast-msg" id="toastMsg" role="status" aria-live="polite">Launching...</div>
+    <div class="night-overlay" id="nightOverlay" aria-hidden="true"></div>
 
     <div class="container">
         <!-- Header -->
@@ -1038,6 +1102,9 @@
                 <button class="header-btn nav-item" id="customizeBtn" data-tag="Personalize" data-title="Customize Shelf & Settings" data-desc="Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.">
                     <span>⚙️ Customize</span>
                 </button>
+                <button class="header-btn nav-item" id="searchBtn" data-tag="Search" data-title="Where to watch" data-desc="Type or speak a title and see which streaming service has it.">🔍 Search</button>
+                <button class="header-btn nav-item" id="profileBtn" data-tag="Profiles" data-title="Switch profile" data-desc="Each person keeps their own shelf, HDMI devices and theme. Press to switch."></button>
+                <button class="header-btn nav-item" id="sleepBtn" data-tag="Sleep timer" data-title="Sleep timer" data-desc="Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out."></button>
                 <div class="weather-widget nav-item" id="weatherWidget" data-tag="Live Forecast" data-title="Local Weather & Sunset" data-desc="Live temperature and sky conditions powered by Open-Meteo.">
                     <span id="weatherIcon">☀️</span>
                     <div>
@@ -1064,6 +1131,10 @@
             <div class="shelf-top-bar">
                 <div class="shelf-header">Favorite Apps</div>
                 <div class="shelf-hint" id="shelfCountHint" aria-live="polite">Instant Native Launch</div>
+                <div class="continue-row" id="continueRow">
+                    <button class="header-btn nav-item" id="continueAppBtn" data-tag="Continue watching" hidden></button>
+                    <button class="header-btn nav-item" id="continueHdmiBtn" data-tag="Continue watching" hidden></button>
+                </div>
                 <button class="header-btn nav-item" id="reorderShelfBtn" data-title="Reorder tiles" data-desc="Rearrange your apps right here on the shelf.">Reorder</button>
                 <div class="shelf-edit-actions" id="shelfEditActions" hidden>
                     <button class="header-btn nav-item" id="saveShelfOrder" data-title="Save tile order">Done</button>
@@ -1105,6 +1176,17 @@
                 <div class="modal-section-title">2. HDMI Devices</div>
                 <p style="color: var(--text-secondary); margin: 0 0 12px;">Press a port to cycle its device. Save &amp; Apply to keep your choices.</p>
                 <div class="hdmi-options" id="hdmiOptions"></div>
+                <p style="color: var(--text-secondary); margin: 14px 0 12px;">Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.</p>
+                <div class="settings-row">
+                    <div class="field-group" style="grid-column: span 2;">
+                        <label>Wake-on-LAN Webhook URL (Optional)</label>
+                        <input type="text" class="field-input modal-nav" id="cfgWolUrl" placeholder="e.g. http://homeassistant.local:8123/api/webhook/wake_pc">
+                    </div>
+                    <div class="field-group">
+                        <label>PC MAC Address (sent to the webhook)</label>
+                        <input type="text" class="field-input modal-nav" id="cfgWolMac" placeholder="AA:BB:CC:DD:EE:FF">
+                    </div>
+                </div>
             </div>
 
             <div>
@@ -1159,6 +1241,14 @@
                         </select>
                     </div>
                     <div class="field-group">
+                        <label>Night Mode (dims this screen)</label>
+                        <select class="field-input modal-nav" id="cfgNightMode">
+                            <option value="off">Off</option>
+                            <option value="on">Always on</option>
+                            <option value="auto">After sunset</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
                         <label>Auto-locate by IP (sends your IP to ipapi.co)</label>
                         <select class="field-input modal-nav" id="cfgIpLocate">
                             <option value="off">Off (use the city above)</option>
@@ -1172,11 +1262,72 @@
                 </div>
             </div>
 
+            <div>
+                <div class="modal-section-title">4. Household Profiles</div>
+                <p style="color: var(--text-secondary); margin: 0 0 12px;">Each profile keeps its own shelf, HDMI devices and theme.</p>
+                <div class="settings-row">
+                    <div class="field-group">
+                        <label>Profile Name</label>
+                        <input type="text" class="field-input modal-nav" id="cfgProfileName" placeholder="Home">
+                    </div>
+                    <div class="field-group">
+                        <label>&nbsp;</label>
+                        <button class="btn-secondary modal-nav" id="addProfileBtn">New profile</button>
+                    </div>
+                    <div class="field-group">
+                        <label>&nbsp;</label>
+                        <button class="btn-secondary modal-nav" id="deleteProfileBtn">Delete this profile</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="modal-actions">
                 <span class="modal-version" id="appVersion"></span>
+                <button class="btn-secondary modal-nav" id="phoneSetupBtn">📱 Set up from phone</button>
                 <button class="btn-secondary modal-nav" id="resetDefaultBtn">Reset Defaults</button>
                 <button class="btn-secondary modal-nav" id="closeModalBtn">Cancel</button>
                 <button class="btn-primary modal-nav" id="saveModalBtn">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unified Search -->
+    <div class="modal-backdrop" id="searchModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Where to watch</div>
+                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+            </div>
+            <div class="search-row">
+                <input type="text" class="field-input search-nav" id="searchInput" placeholder="Movie or show title (use the keyboard mic to speak)">
+                <button class="btn-primary search-nav" id="searchGoBtn">Search</button>
+            </div>
+            <div class="search-status" id="searchStatus"></div>
+            <div class="search-results" id="searchResults"></div>
+            <div class="modal-actions">
+                <button class="btn-secondary search-nav" id="closeSearchBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Setup (QR code + ntfy.sh relay) -->
+    <div class="modal-backdrop" id="phoneModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Set up from your phone</div>
+                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+            </div>
+            <div class="phone-setup">
+                <div class="phone-qr" id="phoneQr"></div>
+                <div>
+                    <div class="phone-steps">Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.</div>
+                    <div class="phone-steps">Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.</div>
+                    <div class="phone-url" id="phoneUrl"></div>
+                    <div class="phone-status" id="phoneStatus" aria-live="polite"></div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="closePhoneBtn">Close</button>
             </div>
         </div>
     </div>
@@ -1407,6 +1558,9 @@
             ipLocate: localStorage.getItem('fmtv_ip_locate') || 'off',
             lang: localStorage.getItem('fmtv_lang') || 'auto',
             textSize: localStorage.getItem('fmtv_text_size') || 'normal',
+            nightMode: localStorage.getItem('fmtv_night_mode') || 'off',
+            wolUrl: localStorage.getItem('fmtv_wol_url') || '',
+            wolMac: localStorage.getItem('fmtv_wol_mac') || '',
             catalog: DEFAULT_CATALOG.slice(),
             picksTab: 'movies',
             hourlyForecast: [],
@@ -1420,7 +1574,7 @@
         // English is the source language: every UI string below is looked up by its
         // English text, and anything without a translation simply stays English.
         // Written in plain ES5 for the Chromium 38 engine on webOS 3.x.
-        var APP_VERSION = '1.4.0'; // keep equal to app/appinfo.json (scripts/check.py enforces it)
+        var APP_VERSION = '1.5.0'; // keep equal to app/appinfo.json (scripts/check.py enforces it)
 
         var I18N = {
             pt: {
@@ -1664,6 +1818,339 @@
                 'Defaults restored': 'Valeurs par défaut rétablies', 'Saved & Applied!': 'Enregistré et appliqué !'
             }
         };
+        // Features add their strings with addStrings(); every language must get the same keys
+        // (scripts/browser_test.py compares the key sets).
+        function addStrings(table) {
+            for (var lang in table) {
+                if (!Object.prototype.hasOwnProperty.call(table, lang) || !I18N[lang]) continue;
+                for (var k in table[lang]) {
+                    if (Object.prototype.hasOwnProperty.call(table[lang], k)) I18N[lang][k] = table[lang][k];
+                }
+            }
+        }
+
+        addStrings({
+            pt: {
+                'Continue watching': 'Continuar assistindo', 'Open the last app you used again.': 'Abre de novo o último app que você usou.',
+                'Switch back to the last HDMI input you used.': 'Volta para a última entrada HDMI que você usou.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Botões coloridos: vermelho, verde, amarelo e azul abrem os quatro primeiros blocos.'
+            },
+            es: {
+                'Continue watching': 'Seguir viendo', 'Open the last app you used again.': 'Vuelve a abrir la última app que usaste.',
+                'Switch back to the last HDMI input you used.': 'Vuelve a la última entrada HDMI que usaste.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Botones de color: rojo, verde, amarillo y azul abren los cuatro primeros mosaicos.'
+            },
+            de: {
+                'Continue watching': 'Weiterschauen', 'Open the last app you used again.': 'Öffnet die zuletzt genutzte App erneut.',
+                'Switch back to the last HDMI input you used.': 'Wechselt zurück zum zuletzt genutzten HDMI-Eingang.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Farbtasten: Rot, Grün, Gelb und Blau öffnen die ersten vier Kacheln.'
+            },
+            fr: {
+                'Continue watching': 'Reprendre', 'Open the last app you used again.': 'Rouvre la dernière appli utilisée.',
+                'Switch back to the last HDMI input you used.': 'Revient à la dernière entrée HDMI utilisée.',
+                'Color keys: red, green, yellow and blue open the first four tiles.': 'Touches de couleur : rouge, vert, jaune et bleu ouvrent les quatre premières tuiles.'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Sleep timer': 'Timer de desligar',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Pressione para escolher 15, 30, 60, 90 ou 120 minutos. A TV desliga quando o tempo acabar.',
+                'Sleep: %s min': 'Desligar: %s min',
+                'Sleep: Off': 'Desligar: não',
+                'The TV will turn off in %s minutes.': 'A TV vai desligar em %s minutos.',
+                'Sleep timer off': 'Timer de desligar desativado',
+                'Sleep timer cancelled': 'Timer de desligar cancelado',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'A TV desliga em 1 minuto. Aperte qualquer botão para cancelar.',
+                'The TV would turn off now. This is unavailable in this preview.': 'A TV desligaria agora. Isso não funciona nesta prévia.',
+                'Could not turn off the TV.': 'Não foi possível desligar a TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Aceite o pedido na tela para o Free My TV poder desligar a TV.',
+                'Night Mode (dims this screen)': 'Modo Noturno (escurece esta tela)',
+                'Off': 'Desligado',
+                'Always on': 'Sempre ligado',
+                'After sunset': 'Depois do pôr do sol'
+            },
+            es: {
+                'Sleep timer': 'Temporizador de apagado',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Pulsa para elegir 15, 30, 60, 90 o 120 minutos. La TV se apaga cuando se acaba el tiempo.',
+                'Sleep: %s min': 'Apagar: %s min',
+                'Sleep: Off': 'Apagar: no',
+                'The TV will turn off in %s minutes.': 'La TV se apagará en %s minutos.',
+                'Sleep timer off': 'Temporizador desactivado',
+                'Sleep timer cancelled': 'Temporizador cancelado',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'La TV se apaga en 1 minuto. Pulsa cualquier botón para cancelar.',
+                'The TV would turn off now. This is unavailable in this preview.': 'La TV se apagaría ahora. No disponible en esta vista previa.',
+                'Could not turn off the TV.': 'No se pudo apagar la TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Acepta la solicitud en pantalla para que Free My TV pueda apagar la TV.',
+                'Night Mode (dims this screen)': 'Modo Nocturno (oscurece esta pantalla)',
+                'Off': 'Desactivado',
+                'Always on': 'Siempre activado',
+                'After sunset': 'Después del atardecer'
+            },
+            de: {
+                'Sleep timer': 'Sleep-Timer',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Drücken, um 15, 30, 60, 90 oder 120 Minuten zu wählen. Der Fernseher schaltet sich danach aus.',
+                'Sleep: %s min': 'Aus in %s Min.',
+                'Sleep: Off': 'Sleep: aus',
+                'The TV will turn off in %s minutes.': 'Der Fernseher schaltet sich in %s Minuten aus.',
+                'Sleep timer off': 'Sleep-Timer aus',
+                'Sleep timer cancelled': 'Sleep-Timer abgebrochen',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'Der Fernseher schaltet sich in 1 Minute aus. Beliebige Taste zum Abbrechen.',
+                'The TV would turn off now. This is unavailable in this preview.': 'Der Fernseher würde sich jetzt ausschalten. In dieser Vorschau nicht verfügbar.',
+                'Could not turn off the TV.': 'Der Fernseher konnte nicht ausgeschaltet werden.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Bestätige die Anfrage auf dem Bildschirm, damit Free My TV den Fernseher ausschalten kann.',
+                'Night Mode (dims this screen)': 'Nachtmodus (dunkelt diesen Bildschirm ab)',
+                'Off': 'Aus',
+                'Always on': 'Immer an',
+                'After sunset': 'Nach Sonnenuntergang'
+            },
+            fr: {
+                'Sleep timer': 'Minuterie de veille',
+                'Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out.': 'Appuyez pour choisir 15, 30, 60, 90 ou 120 minutes. La TV s’éteint à la fin du temps.',
+                'Sleep: %s min': 'Veille : %s min',
+                'Sleep: Off': 'Veille : non',
+                'The TV will turn off in %s minutes.': 'La TV s’éteindra dans %s minutes.',
+                'Sleep timer off': 'Minuterie désactivée',
+                'Sleep timer cancelled': 'Minuterie annulée',
+                'The TV turns off in 1 minute. Press any key to cancel.': 'La TV s’éteint dans 1 minute. Appuyez sur une touche pour annuler.',
+                'The TV would turn off now. This is unavailable in this preview.': 'La TV s’éteindrait maintenant. Indisponible dans cet aperçu.',
+                'Could not turn off the TV.': 'Impossible d’éteindre la TV.',
+                'Accept the request on screen so Free My TV can turn off the TV.': 'Acceptez la demande à l’écran pour que Free My TV puisse éteindre la TV.',
+                'Night Mode (dims this screen)': 'Mode Nuit (assombrit cet écran)',
+                'Off': 'Désactivé',
+                'Always on': 'Toujours activé',
+                'After sunset': 'Après le coucher du soleil'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Profiles': 'Perfis',
+                'Switch profile': 'Trocar perfil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Cada pessoa tem sua própria prateleira, dispositivos HDMI e tema. Pressione para trocar.',
+                '4. Household Profiles': '4. Perfis da Casa',
+                'Household Profiles': 'Perfis da Casa',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Cada perfil guarda sua própria prateleira, dispositivos HDMI e tema.',
+                'Profile Name': 'Nome do Perfil',
+                'Home': 'Casa',
+                'New profile': 'Novo perfil',
+                'Delete this profile': 'Excluir este perfil',
+                'Profile: %s': 'Perfil: %s',
+                'Profile %s': 'Perfil %s',
+                'Add profiles in Customize → Household Profiles.': 'Adicione perfis em Personalizar → Perfis da Casa.',
+                'Up to %s profiles': 'Até %s perfis',
+                'Keep at least one profile': 'Mantenha pelo menos um perfil',
+                'Profile deleted: %s': 'Perfil excluído: %s'
+            },
+            es: {
+                'Profiles': 'Perfiles',
+                'Switch profile': 'Cambiar perfil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Cada persona tiene su propia estantería, dispositivos HDMI y tema. Pulsa para cambiar.',
+                '4. Household Profiles': '4. Perfiles de la Casa',
+                'Household Profiles': 'Perfiles de la Casa',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Cada perfil guarda su propia estantería, dispositivos HDMI y tema.',
+                'Profile Name': 'Nombre del Perfil',
+                'Home': 'Casa',
+                'New profile': 'Nuevo perfil',
+                'Delete this profile': 'Eliminar este perfil',
+                'Profile: %s': 'Perfil: %s',
+                'Profile %s': 'Perfil %s',
+                'Add profiles in Customize → Household Profiles.': 'Añade perfiles en Personalizar → Perfiles de la Casa.',
+                'Up to %s profiles': 'Hasta %s perfiles',
+                'Keep at least one profile': 'Mantén al menos un perfil',
+                'Profile deleted: %s': 'Perfil eliminado: %s'
+            },
+            de: {
+                'Profiles': 'Profile',
+                'Switch profile': 'Profil wechseln',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Jede Person hat ihr eigenes Regal, HDMI-Geräte und Design. Drücken zum Wechseln.',
+                '4. Household Profiles': '4. Haushaltsprofile',
+                'Household Profiles': 'Haushaltsprofile',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Jedes Profil speichert eigenes Regal, HDMI-Geräte und Design.',
+                'Profile Name': 'Profilname',
+                'Home': 'Zuhause',
+                'New profile': 'Neues Profil',
+                'Delete this profile': 'Dieses Profil löschen',
+                'Profile: %s': 'Profil: %s',
+                'Profile %s': 'Profil %s',
+                'Add profiles in Customize → Household Profiles.': 'Profile hinzufügen unter Anpassen → Haushaltsprofile.',
+                'Up to %s profiles': 'Bis zu %s Profile',
+                'Keep at least one profile': 'Mindestens ein Profil behalten',
+                'Profile deleted: %s': 'Profil gelöscht: %s'
+            },
+            fr: {
+                'Profiles': 'Profils',
+                'Switch profile': 'Changer de profil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Chacun garde son étagère, ses appareils HDMI et son thème. Appuyez pour changer.',
+                '4. Household Profiles': '4. Profils du Foyer',
+                'Household Profiles': 'Profils du Foyer',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Chaque profil garde son étagère, ses appareils HDMI et son thème.',
+                'Profile Name': 'Nom du Profil',
+                'Home': 'Maison',
+                'New profile': 'Nouveau profil',
+                'Delete this profile': 'Supprimer ce profil',
+                'Profile: %s': 'Profil : %s',
+                'Profile %s': 'Profil %s',
+                'Add profiles in Customize → Household Profiles.': 'Ajoutez des profils dans Personnaliser → Profils du Foyer.',
+                'Up to %s profiles': 'Jusqu’à %s profils',
+                'Keep at least one profile': 'Gardez au moins un profil',
+                'Profile deleted: %s': 'Profil supprimé : %s'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Search': 'Buscar',
+                '🔍 Search': '🔍 Buscar',
+                'Where to watch': 'Onde assistir',
+                'Type or speak a title and see which streaming service has it.': 'Digite ou fale um título e veja em qual streaming ele está.',
+                'Movie or show title (use the keyboard mic to speak)': 'Título do filme ou série (use o microfone do teclado para falar)',
+                'Add a free TMDB key in Customize to search.': 'Adicione uma chave gratuita do TMDB em Personalizar para buscar.',
+                'Search is unavailable on this TV.': 'A busca não está disponível nesta TV.',
+                'Searching…': 'Buscando…',
+                'Nothing found for “%s”.': 'Nada encontrado para “%s”.',
+                'Open in %s': 'Abrir no %s',
+                'Not streaming in your region': 'Não está em streaming na sua região',
+                'No app on this TV streams this title.': 'Nenhum app desta TV tem este título.',
+                'Search failed. Check the TMDB key and your connection.': 'A busca falhou. Confira a chave do TMDB e a conexão.'
+            },
+            es: {
+                'Search': 'Buscar',
+                '🔍 Search': '🔍 Buscar',
+                'Where to watch': 'Dónde ver',
+                'Type or speak a title and see which streaming service has it.': 'Escribe o di un título y mira en qué streaming está.',
+                'Movie or show title (use the keyboard mic to speak)': 'Título de película o serie (usa el micrófono del teclado para hablar)',
+                'Add a free TMDB key in Customize to search.': 'Añade una clave gratuita de TMDB en Personalizar para buscar.',
+                'Search is unavailable on this TV.': 'La búsqueda no está disponible en esta TV.',
+                'Searching…': 'Buscando…',
+                'Nothing found for “%s”.': 'No se encontró nada para “%s”.',
+                'Open in %s': 'Abrir en %s',
+                'Not streaming in your region': 'No disponible en streaming en tu región',
+                'No app on this TV streams this title.': 'Ninguna app de esta TV tiene este título.',
+                'Search failed. Check the TMDB key and your connection.': 'La búsqueda falló. Revisa la clave de TMDB y la conexión.'
+            },
+            de: {
+                'Search': 'Suche',
+                '🔍 Search': '🔍 Suche',
+                'Where to watch': 'Wo streamen',
+                'Type or speak a title and see which streaming service has it.': 'Titel eingeben oder sprechen und sehen, welcher Streamingdienst ihn hat.',
+                'Movie or show title (use the keyboard mic to speak)': 'Film- oder Serientitel (Mikrofon der Tastatur zum Sprechen)',
+                'Add a free TMDB key in Customize to search.': 'Füge unter Anpassen einen kostenlosen TMDB-Schlüssel hinzu, um zu suchen.',
+                'Search is unavailable on this TV.': 'Die Suche ist auf diesem Fernseher nicht verfügbar.',
+                'Searching…': 'Suche läuft…',
+                'Nothing found for “%s”.': 'Nichts gefunden für „%s“.',
+                'Open in %s': 'In %s öffnen',
+                'Not streaming in your region': 'In deiner Region nicht im Streaming',
+                'No app on this TV streams this title.': 'Keine App auf diesem Fernseher hat diesen Titel.',
+                'Search failed. Check the TMDB key and your connection.': 'Suche fehlgeschlagen. TMDB-Schlüssel und Verbindung prüfen.'
+            },
+            fr: {
+                'Search': 'Rechercher',
+                '🔍 Search': '🔍 Rechercher',
+                'Where to watch': 'Où regarder',
+                'Type or speak a title and see which streaming service has it.': 'Tapez ou dites un titre et voyez quel service de streaming le propose.',
+                'Movie or show title (use the keyboard mic to speak)': 'Titre du film ou de la série (micro du clavier pour parler)',
+                'Add a free TMDB key in Customize to search.': 'Ajoutez une clé TMDB gratuite dans Personnaliser pour rechercher.',
+                'Search is unavailable on this TV.': 'La recherche est indisponible sur cette TV.',
+                'Searching…': 'Recherche…',
+                'Nothing found for “%s”.': 'Aucun résultat pour « %s ».',
+                'Open in %s': 'Ouvrir dans %s',
+                'Not streaming in your region': 'Pas en streaming dans votre région',
+                'No app on this TV streams this title.': 'Aucune appli de cette TV ne propose ce titre.',
+                'Search failed. Check the TMDB key and your connection.': 'La recherche a échoué. Vérifiez la clé TMDB et la connexion.'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: quando você abre uma porta marcada como PC Gamer, o Free My TV chama este webhook (por exemplo, uma automação do Home Assistant) para ligar o PC. Apps de TV não conseguem enviar o pacote de ativação sozinhos.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL do Webhook de Wake-on-LAN (Opcional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ex.: http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Endereço MAC do PC (enviado ao webhook)',
+                'Waking your PC…': 'Ligando seu PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'O webhook de Wake-on-LAN respondeu com erro.',
+                'Could not reach the Wake-on-LAN webhook.': 'Não foi possível acessar o webhook de Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Confira a URL de Wake-on-LAN (http:// ou https://) e o endereço MAC.'
+            },
+            es: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: al abrir un puerto marcado como PC Gamer, Free My TV llama a este webhook (por ejemplo, una automatización de Home Assistant) para encender el PC. Las apps de TV no pueden enviar el paquete por sí mismas.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL del Webhook de Wake-on-LAN (Opcional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ej.: http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Dirección MAC del PC (enviada al webhook)',
+                'Waking your PC…': 'Encendiendo tu PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'El webhook de Wake-on-LAN respondió con un error.',
+                'Could not reach the Wake-on-LAN webhook.': 'No se pudo contactar el webhook de Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Revisa la URL de Wake-on-LAN (http:// o https://) y la dirección MAC.'
+            },
+            de: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN: Beim Öffnen eines als Gaming-PC markierten Anschlusses ruft Free My TV diesen Webhook auf (z. B. eine Home-Assistant-Automation), um den PC zu wecken. TV-Apps können das Weckpaket nicht selbst senden.',
+                'Wake-on-LAN Webhook URL (Optional)': 'Wake-on-LAN-Webhook-URL (optional)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'z. B. http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'MAC-Adresse des PCs (an den Webhook gesendet)',
+                'Waking your PC…': 'PC wird geweckt…',
+                'The Wake-on-LAN webhook answered with an error.': 'Der Wake-on-LAN-Webhook hat einen Fehler gemeldet.',
+                'Could not reach the Wake-on-LAN webhook.': 'Der Wake-on-LAN-Webhook ist nicht erreichbar.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Wake-on-LAN-URL (http:// oder https://) und MAC-Adresse prüfen.'
+            },
+            fr: {
+                'Wake-on-LAN: when you open a port set to Gaming PC, Free My TV calls this webhook (for example a Home Assistant automation) so it can wake the PC. TV apps cannot send the wake packet themselves.': 'Wake-on-LAN : quand vous ouvrez un port réglé sur PC Gaming, Free My TV appelle ce webhook (par exemple une automatisation Home Assistant) pour réveiller le PC. Les applis TV ne peuvent pas envoyer le paquet elles-mêmes.',
+                'Wake-on-LAN Webhook URL (Optional)': 'URL du Webhook Wake-on-LAN (Facultatif)',
+                'e.g. http://homeassistant.local:8123/api/webhook/wake_pc': 'ex. : http://homeassistant.local:8123/api/webhook/wake_pc',
+                'PC MAC Address (sent to the webhook)': 'Adresse MAC du PC (envoyée au webhook)',
+                'Waking your PC…': 'Réveil du PC…',
+                'The Wake-on-LAN webhook answered with an error.': 'Le webhook Wake-on-LAN a renvoyé une erreur.',
+                'Could not reach the Wake-on-LAN webhook.': 'Impossible de joindre le webhook Wake-on-LAN.',
+                'Check the Wake-on-LAN URL (http:// or https://) and MAC address.': 'Vérifiez l’URL Wake-on-LAN (http:// ou https://) et l’adresse MAC.'
+            }
+        });
+
+        addStrings({
+            pt: {
+                '📱 Set up from phone': '📱 Configurar pelo celular',
+                'Set up from your phone': 'Configure pelo celular',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Leia o código com a câmera do celular, escolha seus apps e preferências e toque em Enviar para a TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'As configurações passam pelo ntfy.sh em um canal aleatório de uso único. Sua chave do TMDB nunca é enviada.',
+                'Settings received from your phone.': 'Configurações recebidas do celular.',
+                'Phone setup is unavailable on this TV.': 'A configuração pelo celular não está disponível nesta TV.',
+                'Preparing…': 'Preparando…',
+                'Waiting for your phone…': 'Aguardando o celular…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'Não foi possível acessar o ntfy.sh. Confira a conexão e tente de novo.'
+            },
+            es: {
+                '📱 Set up from phone': '📱 Configurar desde el móvil',
+                'Set up from your phone': 'Configura desde tu móvil',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Escanea el código con la cámara del móvil, elige tus apps y preferencias y toca Enviar a la TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Los ajustes pasan por ntfy.sh en un canal aleatorio de un solo uso. Tu clave de TMDB nunca se envía.',
+                'Settings received from your phone.': 'Ajustes recibidos del móvil.',
+                'Phone setup is unavailable on this TV.': 'La configuración desde el móvil no está disponible en esta TV.',
+                'Preparing…': 'Preparando…',
+                'Waiting for your phone…': 'Esperando el móvil…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'No se pudo contactar ntfy.sh. Revisa la conexión e inténtalo de nuevo.'
+            },
+            de: {
+                '📱 Set up from phone': '📱 Per Handy einrichten',
+                'Set up from your phone': 'Per Handy einrichten',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Scanne den Code mit der Handykamera, wähle Apps und Einstellungen und tippe auf An TV senden.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Einstellungen laufen über ntfy.sh auf einem zufälligen Einmal-Kanal. Dein TMDB-Schlüssel wird nie gesendet.',
+                'Settings received from your phone.': 'Einstellungen vom Handy empfangen.',
+                'Phone setup is unavailable on this TV.': 'Die Handy-Einrichtung ist auf diesem Fernseher nicht verfügbar.',
+                'Preparing…': 'Wird vorbereitet…',
+                'Waiting for your phone…': 'Warte auf dein Handy…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'ntfy.sh nicht erreichbar. Verbindung prüfen und erneut versuchen.'
+            },
+            fr: {
+                '📱 Set up from phone': '📱 Configurer depuis le téléphone',
+                'Set up from your phone': 'Configurez depuis votre téléphone',
+                'Scan the code with your phone camera, choose your apps and preferences, then tap Send to TV.': 'Scannez le code avec l’appareil photo, choisissez vos applis et préférences, puis touchez Envoyer à la TV.',
+                'Settings travel through ntfy.sh on a random one-time channel. Your TMDB key is never sent.': 'Les réglages passent par ntfy.sh sur un canal aléatoire à usage unique. Votre clé TMDB n’est jamais envoyée.',
+                'Settings received from your phone.': 'Réglages reçus du téléphone.',
+                'Phone setup is unavailable on this TV.': 'La configuration par téléphone est indisponible sur cette TV.',
+                'Preparing…': 'Préparation…',
+                'Waiting for your phone…': 'En attente du téléphone…',
+                'Could not reach ntfy.sh. Check the connection and try again.': 'Impossible de joindre ntfy.sh. Vérifiez la connexion et réessayez.'
+            }
+        });
+
         // Names shown in the Language setting (never translated, so they stay findable).
         var LANG_LOCALES = { en: 'en-US', pt: 'pt-BR', es: 'es-ES', de: 'de-DE', fr: 'fr-FR' };
 
@@ -1830,6 +2317,12 @@
             } else {
                 badge.textContent = t('60 FPS • Onboard') + perfSuffix;
             }
+            applyNightMode();
+        }
+
+        function applyNightMode() {
+            var on = state.nightMode === 'on' || (state.nightMode === 'auto' && state.isNight);
+            document.getElementById('nightOverlay').classList.toggle('active', on);
         }
 
         // --- Live Weather & Sunset (Open-Meteo) ---
@@ -1957,6 +2450,45 @@
         }
 
         // --- Live Trending Picks (TMDB + Live TVMaze Zero-Key Feed), split by Movies/Shows tab ---
+        // --- TMDB helpers shared by Trending and Search ---
+        // v4 read tokens (long) go in a header; v3 keys only work as a URL parameter.
+        function tmdbUrl(path, query) {
+            var key = state.tmdbKey.trim();
+            var qs = query || '';
+            if (key.length <= 40) qs += (qs ? '&' : '') + 'api_key=' + encodeURIComponent(key);
+            return 'https://api.themoviedb.org/3' + path + (qs ? '?' + qs : '');
+        }
+        function tmdbHeaders() {
+            var key = state.tmdbKey.trim();
+            return key.length > 40 ? { 'Authorization': 'Bearer ' + key } : {};
+        }
+        function hasTmdbKey() { return !!(state.tmdbKey && state.tmdbKey.trim().length > 8); }
+
+        // Streaming availability is regional; the region follows the UI language.
+        var REGION_BY_LANG = { pt: 'BR', es: 'ES', de: 'DE', fr: 'FR', en: 'US' };
+        // TMDB/JustWatch provider ids mapped to webOS app ids from the default catalog.
+        var PROVIDER_APPS = { 8: 'netflix', 1796: 'netflix', 9: 'amazon', 119: 'amazon', 337: 'com.disney.disneyplus-prod', 307: 'globoplaywebos', 283: 'com.crunchyroll.webapp' };
+        function providerApp(p) {
+            if (PROVIDER_APPS[p.provider_id]) return PROVIDER_APPS[p.provider_id];
+            // Otherwise match an installed app by name (e.g. Max, Apple TV, Paramount+).
+            var name = String(p.provider_name || '').toLowerCase();
+            var hit = arrFind(state.catalog, function(c) { return String(c.title || '').toLowerCase() === name; });
+            return hit ? hit.id : '';
+        }
+        // Resolves to [{ name, app }] for subscription/free streaming in the viewer's region.
+        function fetchProviders(mediaPath, id) {
+            return fetch(tmdbUrl('/' + mediaPath + '/' + encodeURIComponent(id) + '/watch/providers'), { headers: tmdbHeaders() })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    var region = (data.results || {})[REGION_BY_LANG[currentLang()] || 'US'] || {};
+                    var seen = {};
+                    return [].concat(region.flatrate || [], region.free || [], region.ads || [])
+                        .filter(function(p) { if (seen[p.provider_id]) return false; seen[p.provider_id] = 1; return true; })
+                        .map(function(p) { return { name: String(p.provider_name || ''), app: providerApp(p) }; });
+                })
+                .catch(function() { return []; });
+        }
+
         function fetchTrendingPicks() {
             var badge = document.getElementById('picksSourceBadge');
             var tab = state.picksTab;
@@ -2003,9 +2535,23 @@
                             badge.textContent = t('TMDB Live');
                             renderPicks(items);
 
-                            // TMDB can't say which streaming service carries a title, so cards open its
-                            // YouTube trailer directly when one exists (contentTarget deep link), and
-                            // keep the plain app launch otherwise.
+                            // Each card opens the streaming app that carries the title in the viewer's
+                            // region; otherwise its YouTube trailer (contentTarget deep link) when one
+                            // exists; otherwise the plain app launch.
+                            Promise.all(results.map(function(item) {
+                                return fetchProviders(tmdbMediaPath, item.id);
+                            })).then(function(lists) {
+                                if (tab !== state.picksTab) return;
+                                lists.forEach(function(list, i) {
+                                    var playable = arrFind(list, function(p) { return !!p.app; });
+                                    if (playable) {
+                                        items[i].app = playable.app;
+                                        items[i].service = 'Watch on ' + playable.name;
+                                        items[i].routed = true;
+                                    }
+                                });
+                                renderPicks(items);
+                            });
                             Promise.all(results.map(function(item) {
                                 var videosUrl = 'https://api.themoviedb.org/3/' + tmdbMediaPath + '/' + encodeURIComponent(item.id) + '/videos' +
                                     (key.length > 40 ? '' : '?api_key=' + encodeURIComponent(key));
@@ -2021,7 +2567,7 @@
                                 var linked = false;
                                 keys.forEach(function(videoKey, i) {
                                     var target = 'https://www.youtube.com/tv?v=' + videoKey;
-                                    if (videoKey && CONTENT_TARGET_RE.test(target)) {
+                                    if (videoKey && CONTENT_TARGET_RE.test(target) && !items[i].routed) {
                                         items[i].app = 'youtube.leanback.v4';
                                         items[i].contentTarget = target;
                                         items[i].service = 'Watch trailer on YouTube';
@@ -2132,6 +2678,48 @@
         // (re)launch the socket sometimes drops or ignores the connection, so a failed
         // attempt is retried; a shown prompt or a refusal is never retried.
         var SSAP_RETRY_MS = [2000, 5000, 15000];
+        // One manifest for every SSAP use, so the viewer accepts a single pairing prompt.
+        var SSAP_MANIFEST = { manifestVersion: 1, appVersion: '1.0', permissions: ['READ_INSTALLED_APPS', 'CONTROL_POWER'] };
+
+        // Sends one SSAP request over the TV's local socket; done(true) on success.
+        function ssapRequest(uri, done) {
+            var ws, timer, settled = false;
+            function finish(ok) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try { ws.close(); } catch (e) {}
+                done(ok);
+            }
+            try { ws = new WebSocket('ws://127.0.0.1:3000'); } catch (e) { done(false); return; }
+            timer = setTimeout(function() { finish(false); }, 10000);
+            var clientKey = null;
+            try { clientKey = localStorage.getItem('fmtv_ssap_key'); } catch (e) {}
+            ws.onopen = function() {
+                var payload = { pairingType: 'PROMPT', manifest: SSAP_MANIFEST };
+                if (clientKey) payload['client-key'] = clientKey;
+                ws.send(JSON.stringify({ id: 'register', type: 'register', payload: payload }));
+            };
+            ws.onclose = function() { finish(false); };
+            ws.onmessage = function(ev) {
+                var msg;
+                try { msg = JSON.parse(ev.data); } catch (e) { return; }
+                if (msg.id === 'register') {
+                    if (msg.type === 'response' && msg.payload && msg.payload.pairingType === 'PROMPT') {
+                        clearTimeout(timer);
+                        timer = setTimeout(function() { finish(false); }, 60000);
+                        showToast(t('Accept the request on screen so Free My TV can turn off the TV.'), 15000);
+                    } else if (msg.type === 'registered') {
+                        try { localStorage.setItem('fmtv_ssap_key', msg.payload['client-key']); } catch (e) {}
+                        ws.send(JSON.stringify({ id: 'req', type: 'request', uri: uri }));
+                    } else if (msg.type === 'error') {
+                        finish(false);
+                    }
+                } else if (msg.id === 'req') {
+                    finish(msg.type === 'response' && !(msg.payload && msg.payload.returnValue === false));
+                }
+            };
+        }
         function discoverViaSSAP(attempt) {
             attempt = attempt || 0;
             var ws, timer;
@@ -2157,7 +2745,7 @@
             ws.onopen = function() {
                 var payload = {
                     pairingType: 'PROMPT',
-                    manifest: { manifestVersion: 1, appVersion: '1.0', permissions: ['READ_INSTALLED_APPS'] }
+                    manifest: SSAP_MANIFEST
                 };
                 if (clientKey) payload['client-key'] = clientKey;
                 ws.send(JSON.stringify({ id: 'register', type: 'register', payload: payload }));
@@ -2195,6 +2783,18 @@
         // legacy fallback below also interpolates them into a shell command).
         var CONTENT_TARGET_RE = /^https:\/\/www\.youtube\.com\/tv\?v=[A-Za-z0-9_-]{6,15}$/;
 
+        // --- Wake-on-LAN through a webhook (web apps cannot send UDP magic packets) ---
+        var WOL_URL_RE = /^https?:\/\/[^\s"'<>]+$/;
+        var MAC_RE = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
+        function wakePC() {
+            if (!state.wolUrl || !WOL_URL_RE.test(state.wolUrl) || typeof fetch !== 'function') return;
+            var body = { event: 'wake_pc', source: 'free-my-tv' };
+            if (MAC_RE.test(state.wolMac)) body.mac = state.wolMac.toUpperCase().replace(/-/g, ':');
+            fetch(state.wolUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function(res) { showToast(res.ok ? t('Waking your PC…') : t('The Wake-on-LAN webhook answered with an error.'), 5000); })
+                .catch(function() { showToast(t('Could not reach the Wake-on-LAN webhook.'), 5000); });
+        }
+
         function launchApp(appId, contentTarget) {
             var launchParams = { id: appId };
             if (contentTarget && CONTENT_TARGET_RE.test(contentTarget)) launchParams.params = { contentTarget: contentTarget };
@@ -2202,6 +2802,7 @@
             if (shelfEdit || pendingLaunch) return; // Ignore repeated remote presses while a request is pending.
             var app = arrFind(state.catalog, function(item) { return item.id === appId; });
             var title = app ? (devicePreset(app, state.hdmiDevices).title || app.title) : appId;
+            if (app && isHDMI(app) && devicePreset(app, state.hdmiDevices).key === 'pc') wakePC();
             if (!window.webOS || !window.webOS.service || typeof window.webOS.service.request !== 'function') {
                 showToast(t('Open %s on your LG TV. Launching is unavailable in this preview.', title), 5000);
                 return;
@@ -2238,7 +2839,7 @@
                             if (pendingLaunch !== request) return;
                             var reply = null;
                             try { reply = JSON.parse(result && result.stdout || ''); } catch (e) {}
-                            if (reply && reply.returnValue === true) finish(t('Opening %s…', title));
+                            if (reply && reply.returnValue === true) { recordLaunch(appId); finish(t('Opening %s…', title)); }
                             else if (reply && reply.returnValue === false) failure(reply);
                             else finish(t('Could not confirm %s opened. Please try again.', title));
                         },
@@ -2257,7 +2858,7 @@
                     onSuccess: function(result) {
                         if (pendingLaunch !== request) return;
                         if (result && result.returnValue === false) fallback(result);
-                        else finish(t('Opening %s…', title));
+                        else { recordLaunch(appId); finish(t('Opening %s…', title)); }
                     },
                     onFailure: fallback
                 });
@@ -2318,6 +2919,14 @@
 
                 btn.appendChild(iconDiv);
                 btn.appendChild(labelDiv);
+                var tileIndex = favItems.indexOf(app);
+                if (!shelfEdit && tileIndex < COLOR_KEY_CLASSES.length) {
+                    var dot = document.createElement('span');
+                    dot.className = 'color-key ' + COLOR_KEY_CLASSES[tileIndex];
+                    dot.setAttribute('aria-hidden', 'true');
+                    dot.title = t('Color keys: red, green, yellow and blue open the first four tiles.');
+                    btn.appendChild(dot);
+                }
 
                 btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
                 btn.addEventListener('click', function() {
@@ -2327,8 +2936,439 @@
                 grid.appendChild(btn);
             });
 
+            renderContinueRow();
             document.getElementById('shelfCountHint').textContent = shelfEdit ? (movingTileId ? t('← / → Move • OK Place • Back Cancel') : t('Select a tile • OK Pick up • Done to save')) : t('%s Apps • Instant Launch', favItems.length);
             refreshMainNavList();
+        }
+
+        // --- Continue Watching: shortcuts to the last app and the last HDMI input ---
+        var OWN_APP_ID = 'org.webos.freemytv';
+        function recordLaunch(appId) {
+            if (appId === OWN_APP_ID) return;
+            var app = arrFind(state.catalog, function(c) { return c.id === appId; });
+            try { localStorage.setItem(app && isHDMI(app) ? 'fmtv_last_hdmi' : 'fmtv_last_app', appId); } catch (e) {}
+            renderContinueRow();
+            refreshMainNavList();
+        }
+        function renderContinueRow() {
+            [['continueAppBtn', 'fmtv_last_app', 'Open the last app you used again.'],
+             ['continueHdmiBtn', 'fmtv_last_hdmi', 'Switch back to the last HDMI input you used.']].forEach(function(row) {
+                var btn = document.getElementById(row[0]);
+                var id = null;
+                try { id = localStorage.getItem(row[1]); } catch (e) {}
+                var app = id ? arrFind(state.catalog, function(c) { return c.id === id; }) : null;
+                if (!app || shelfEdit) { btn.hidden = true; return; }
+                var title = devicePreset(app, state.hdmiDevices).title || app.title;
+                btn.hidden = false;
+                btn.dataset.id = app.id;
+                btn.dataset.title = title;
+                btn.dataset.desc = row[2];
+                btn.dataset.color = app.color;
+                // Installed app titles come from webOS, so they are set as text.
+                btn.textContent = '▶ ' + title;
+                btn.setAttribute('aria-label', t('Continue watching') + ': ' + title);
+            });
+        }
+        ['continueAppBtn', 'continueHdmiBtn'].forEach(function(id) {
+            var btn = document.getElementById(id);
+            btn.addEventListener('click', function() { if (btn.dataset.id) launchApp(btn.dataset.id); });
+            btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
+        });
+
+        // --- Household Profiles: each keeps its own shelf, HDMI devices and theme ---
+        var MAX_PROFILES = 4;
+        var profiles = [];
+        var activeProfileId = '';
+        try { profiles = JSON.parse(localStorage.getItem('fmtv_profiles') || '[]'); } catch (e) { profiles = []; }
+        if (!Array.isArray(profiles)) profiles = [];
+        try { activeProfileId = localStorage.getItem('fmtv_profile_id') || ''; } catch (e) {}
+
+        function newProfileId() { return 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000); }
+        function activeProfile() { return arrFind(profiles, function(p) { return p.id === activeProfileId; }); }
+        function profileName(p) { return (p && p.name) || t('Home'); }
+        function persistProfiles() {
+            try {
+                localStorage.setItem('fmtv_profiles', JSON.stringify(profiles));
+                localStorage.setItem('fmtv_profile_id', activeProfileId);
+            } catch (e) {}
+        }
+        function initProfiles() {
+            if (!profiles.length) {
+                // The first profile takes over whatever was configured before profiles existed.
+                profiles.push({ id: newProfileId(), name: '', favorites: state.favorites.slice(), theme: state.theme, hdmiDevices: shallowClone(state.hdmiDevices) });
+            }
+            if (!activeProfile()) activeProfileId = profiles[0].id;
+            persistProfiles();
+            renderProfileButton();
+        }
+        function saveActiveProfile() {
+            var p = activeProfile();
+            if (!p) return;
+            p.favorites = state.favorites.slice();
+            p.theme = state.theme;
+            p.hdmiDevices = shallowClone(state.hdmiDevices);
+            persistProfiles();
+        }
+        function renderProfileButton() {
+            // Profile names are typed by the viewer, so they are set as text.
+            document.getElementById('profileBtn').textContent = '👤 ' + profileName(activeProfile());
+        }
+        function switchProfile(id) {
+            saveActiveProfile();
+            activeProfileId = id;
+            var p = activeProfile();
+            state.favorites = (p.favorites && p.favorites.length ? p.favorites : DEFAULT_FAVORITES).slice();
+            state.theme = p.theme || 'auto';
+            state.hdmiDevices = shallowClone(p.hdmiDevices || {});
+            try {
+                localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
+                localStorage.setItem('fmtv_theme', state.theme);
+                localStorage.setItem('fmtv_hdmi_devices', JSON.stringify(state.hdmiDevices));
+            } catch (e) {}
+            persistProfiles();
+            renderProfileButton();
+            renderAppsShelf();
+            applyTheme();
+            showToast(t('Profile: %s', profileName(p)));
+        }
+        document.getElementById('profileBtn').addEventListener('click', function() {
+            if (profiles.length < 2) { showToast(t('Add profiles in Customize → Household Profiles.'), 5000); return; }
+            var i = arrFindIndex(profiles, function(p) { return p.id === activeProfileId; });
+            switchProfile(profiles[(i + 1) % profiles.length].id);
+        });
+        document.getElementById('profileBtn').addEventListener('mouseenter', function() { setMainFocus(document.getElementById('profileBtn')); });
+        document.getElementById('addProfileBtn').addEventListener('click', function() {
+            if (profiles.length >= MAX_PROFILES) { showToast(t('Up to %s profiles', MAX_PROFILES)); return; }
+            var p = { id: newProfileId(), name: t('Profile %s', profiles.length + 1), favorites: DEFAULT_FAVORITES.slice(), theme: 'auto', hdmiDevices: {} };
+            profiles.push(p);
+            switchProfile(p.id);
+            openSettingsModal();
+        });
+        document.getElementById('deleteProfileBtn').addEventListener('click', function() {
+            if (profiles.length < 2) { showToast(t('Keep at least one profile')); return; }
+            var gone = activeProfile();
+            profiles = profiles.filter(function(p) { return p.id !== activeProfileId; });
+            activeProfileId = '';
+            switchProfile(profiles[0].id);
+            showToast(t('Profile deleted: %s', profileName(gone)));
+            openSettingsModal();
+        });
+
+        // --- Unified Search: find a title and open the streaming app that has it ---
+        var searchModal = document.getElementById('searchModal');
+        var searchOpen = false;
+        var searchNavItems = [];
+        var searchIndex = 0;
+        var searchSeq = 0;
+        function refreshSearchNav(focusEl) {
+            searchNavItems = toArray(searchModal.querySelectorAll('.search-nav'));
+            setSearchFocus(focusEl || searchNavItems[Math.min(searchIndex, searchNavItems.length - 1)]);
+        }
+        function setSearchFocus(el) {
+            if (!el) return;
+            searchNavItems.forEach(function(i) { i.classList.remove('focused'); });
+            el.classList.add('focused');
+            el.focus();
+            searchIndex = searchNavItems.indexOf(el);
+        }
+        function openSearch() {
+            if (shelfEdit) return;
+            searchOpen = true;
+            searchModal.classList.add('active');
+            refreshSearchNav(document.getElementById('searchInput'));
+        }
+        function closeSearch() {
+            searchOpen = false;
+            searchModal.classList.remove('active');
+            setMainFocus(mainNavItems[curIndex]);
+        }
+        function runSearch() {
+            var query = document.getElementById('searchInput').value.trim();
+            var status = document.getElementById('searchStatus');
+            var list = document.getElementById('searchResults');
+            if (!query) return;
+            if (!hasTmdbKey()) { status.textContent = t('Add a free TMDB key in Customize to search.'); return; }
+            if (typeof fetch !== 'function') { status.textContent = t('Search is unavailable on this TV.'); return; }
+            var seq = ++searchSeq;
+            status.textContent = t('Searching…');
+            list.innerHTML = '';
+            var locale = LANG_LOCALES[currentLang()] || 'en-US';
+            fetch(tmdbUrl('/search/multi', 'include_adult=false&language=' + locale + '&query=' + encodeURIComponent(query)), { headers: tmdbHeaders() })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    var hits = (data.results || []).filter(function(r) { return r.media_type === 'movie' || r.media_type === 'tv'; }).slice(0, 6);
+                    return Promise.all(hits.map(function(r) { return fetchProviders(r.media_type, r.id); }))
+                        .then(function(lists) { return { hits: hits, lists: lists }; });
+                })
+                .then(function(found) {
+                    if (seq !== searchSeq) return;
+                    status.textContent = found.hits.length ? '' : t('Nothing found for “%s”.', query);
+                    found.hits.forEach(function(r, i) {
+                        var providers = found.lists[i];
+                        var playable = arrFind(providers, function(p) { return !!p.app; });
+                        var year = String(r.release_date || r.first_air_date || '').slice(0, 4);
+                        var btn = document.createElement('button');
+                        btn.className = 'search-result search-nav';
+                        // Titles and provider names come from TMDB, so they are set as text.
+                        var title = document.createElement('div');
+                        title.className = 'search-result-title';
+                        title.textContent = (r.title || r.name || '') + (year ? ' (' + year + ')' : '') + ' · ' + t(r.media_type === 'tv' ? 'Series' : 'Movie');
+                        var sub = document.createElement('div');
+                        sub.className = 'search-result-sub';
+                        sub.textContent = providers.length
+                            ? (playable ? t('Open in %s', playable.name) + ' · ' : '') + providers.map(function(p) { return p.name; }).join(', ')
+                            : t('Not streaming in your region');
+                        btn.appendChild(title);
+                        btn.appendChild(sub);
+                        btn.addEventListener('click', function() {
+                            if (playable) { closeSearch(); launchApp(playable.app); }
+                            else showToast(t('No app on this TV streams this title.'), 5000);
+                        });
+                        btn.addEventListener('mouseenter', function() { setSearchFocus(btn); });
+                        list.appendChild(btn);
+                    });
+                    refreshSearchNav(list.firstChild || document.getElementById('searchInput'));
+                })
+                .catch(function() {
+                    if (seq === searchSeq) status.textContent = t('Search failed. Check the TMDB key and your connection.');
+                });
+        }
+        document.getElementById('searchBtn').addEventListener('click', openSearch);
+        document.getElementById('searchBtn').addEventListener('mouseenter', function() { setMainFocus(document.getElementById('searchBtn')); });
+        document.getElementById('searchGoBtn').addEventListener('click', runSearch);
+        document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
+
+        // --- Phone Setup: a QR code opens a companion page; settings come back via ntfy.sh ---
+        // The TV cannot accept incoming connections without root, so both sides meet on a
+        // random one-time ntfy.sh channel. The TMDB key is never published.
+        var NTFY_BASE = 'https://ntfy.sh/';
+        var COMPANION_URL = 'https://danielthejoker18.github.io/FreeMyTvWebOS/companion.html';
+        var phoneModal = document.getElementById('phoneModal');
+        var closePhoneBtn = document.getElementById('closePhoneBtn');
+        var phoneOpen = false;
+        var phoneTopic = '';
+        var phoneSource = null;
+        var phonePollTimer = null;
+        var phoneSeen = {};
+        var REMOTE_CHOICES = {
+            theme: ['auto', 'night', 'oled', 'day'], clockFormat: ['24h', '12h'], nightMode: ['off', 'on', 'auto'],
+            lang: ['auto', 'en', 'pt', 'es', 'de', 'fr'], textSize: ['normal', 'large', 'xlarge']
+        };
+
+        function randomTopic() {
+            var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            var out = 'fmtv-';
+            var cryptoObj = window.crypto || window.msCrypto;
+            var bytes = [];
+            if (cryptoObj && cryptoObj.getRandomValues) {
+                var buf = new Uint8Array(24);
+                cryptoObj.getRandomValues(buf);
+                for (var i = 0; i < buf.length; i++) bytes.push(buf[i]);
+            } else {
+                for (var j = 0; j < 24; j++) bytes.push(Math.floor(Math.random() * 256));
+            }
+            for (var k = 0; k < bytes.length; k++) out += chars.charAt(bytes[k] % chars.length);
+            return out;
+        }
+
+        // ntfy.sh turns message bodies over 4,096 bytes into file attachments, which the phone
+        // page would not read as the catalog, so the app list is trimmed to fit: shelf apps first.
+        var NTFY_MAX_BODY = 3800;
+        function phoneCatalog() {
+            var ordered = state.favorites.map(function(id) { return arrFind(state.catalog, function(c) { return c.id === id; }); }).filter(Boolean);
+            state.catalog.forEach(function(app) { if (ordered.indexOf(app) === -1) ordered.push(app); });
+            var body = {
+                type: 'fmtv-catalog', v: 1, apps: [],
+                settings: {
+                    favorites: state.favorites.slice(), city: state.city, theme: state.theme, clockFormat: state.clockFormat,
+                    nightMode: state.nightMode, lang: state.lang, textSize: state.textSize
+                }
+            };
+            var size = JSON.stringify(body).length;
+            for (var i = 0; i < ordered.length; i++) {
+                var entry = { id: ordered[i].id, title: String(devicePreset(ordered[i], state.hdmiDevices).title || ordered[i].title || ordered[i].id).slice(0, 40) };
+                // encodeURIComponent counts UTF-8 bytes (accented titles take two or more).
+                var bytes = encodeURIComponent(JSON.stringify(entry)).replace(/%[0-9A-F]{2}/g, '_').length + 1;
+                if (size + bytes > NTFY_MAX_BODY) break;
+                body.apps.push(entry);
+                size += bytes;
+            }
+            return body;
+        }
+
+        function applyRemoteSettings(s) {
+            if (!s || typeof s !== 'object') return;
+            var ids = {};
+            state.catalog.forEach(function(app) { ids[app.id] = 1; });
+            if (Array.isArray(s.favorites)) {
+                var picked = [];
+                s.favorites.forEach(function(id) {
+                    if (typeof id === 'string' && ids[id] && picked.indexOf(id) === -1 && picked.length < 8) picked.push(id);
+                });
+                if (picked.length) state.favorites = picked;
+            }
+            for (var field in REMOTE_CHOICES) {
+                if (Object.prototype.hasOwnProperty.call(REMOTE_CHOICES, field) && REMOTE_CHOICES[field].indexOf(s[field]) !== -1) state[field] = s[field];
+            }
+            if (typeof s.city === 'string') state.city = s.city.replace(/^\s+|\s+$/g, '').slice(0, 60);
+            try {
+                localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
+                localStorage.setItem('fmtv_city', state.city);
+                localStorage.setItem('fmtv_theme', state.theme);
+                localStorage.setItem('fmtv_clock_format', state.clockFormat);
+                localStorage.setItem('fmtv_night_mode', state.nightMode);
+                localStorage.setItem('fmtv_lang', state.lang);
+                localStorage.setItem('fmtv_text_size', state.textSize);
+            } catch (e) {}
+            saveActiveProfile();
+            closePhoneSetup();
+            applyStaticTranslations();
+            applyTextSize();
+            renderAppsShelf();
+            applyTheme();
+            updateClock();
+            renderProfileButton();
+            renderSleepButton();
+            fetchWeather();
+            fetchTrendingPicks();
+            showToast(t('Settings received from your phone.'), 5000);
+        }
+
+        function handlePhoneMessage(raw) {
+            var event;
+            try { event = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
+            if (!event || event.event !== 'message' || event.topic !== phoneTopic || phoneSeen[event.id]) return;
+            phoneSeen[event.id] = 1;
+            var body;
+            try { body = JSON.parse(event.message); } catch (e) { return; }
+            if (body && body.type === 'fmtv-settings' && body.v === 1) applyRemoteSettings(body.settings);
+        }
+
+        function pollPhoneTopic() {
+            var topic = phoneTopic;
+            fetch(NTFY_BASE + topic + '/json?poll=1&since=10m')
+                .then(function(res) { return res.text(); })
+                .then(function(text) {
+                    if (topic !== phoneTopic) return;
+                    text.split('\n').forEach(function(line) { if (line) handlePhoneMessage(line); });
+                })
+                .catch(function() {});
+        }
+
+        function openPhoneSetup() {
+            var status = document.getElementById('phoneStatus');
+            var qrBox = document.getElementById('phoneQr');
+            if (typeof qrcode !== 'function' || typeof fetch !== 'function') {
+                showToast(t('Phone setup is unavailable on this TV.'), 5000);
+                return;
+            }
+            if (modalOpen) closeSettingsModal();
+            phoneTopic = randomTopic();
+            phoneSeen = {};
+            var url = COMPANION_URL + '#t=' + phoneTopic + '&l=' + currentLang();
+            var qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            qrBox.innerHTML = qr.createImgTag(5, 4);
+            document.getElementById('phoneUrl').textContent = url;
+            status.textContent = t('Preparing…');
+            phoneOpen = true;
+            phoneModal.classList.add('active');
+            closePhoneBtn.classList.add('focused');
+            closePhoneBtn.focus();
+
+            var topic = phoneTopic;
+            fetch(NTFY_BASE + topic, { method: 'POST', body: JSON.stringify(phoneCatalog()) })
+                .then(function(res) {
+                    if (topic !== phoneTopic) return;
+                    status.textContent = res.ok ? t('Waiting for your phone…') : t('Could not reach ntfy.sh. Check the connection and try again.');
+                })
+                .catch(function() { if (topic === phoneTopic) status.textContent = t('Could not reach ntfy.sh. Check the connection and try again.'); });
+
+            if (typeof window.EventSource === 'function') {
+                phoneSource = new EventSource(NTFY_BASE + topic + '/sse');
+                phoneSource.onmessage = function(ev) { handlePhoneMessage(ev.data); };
+            } else {
+                phonePollTimer = setInterval(pollPhoneTopic, 4000);
+            }
+        }
+
+        function closePhoneSetup() {
+            if (!phoneOpen) return;
+            phoneOpen = false;
+            phoneTopic = '';
+            if (phoneSource) { try { phoneSource.close(); } catch (e) {} phoneSource = null; }
+            clearInterval(phonePollTimer);
+            phonePollTimer = null;
+            phoneModal.classList.remove('active');
+            closePhoneBtn.classList.remove('focused');
+            setMainFocus(mainNavItems[curIndex]);
+        }
+        document.getElementById('phoneSetupBtn').addEventListener('click', openPhoneSetup);
+        closePhoneBtn.addEventListener('click', closePhoneSetup);
+
+        // --- Sleep Timer: turns the TV off through SSAP when the time runs out ---
+        var SLEEP_STEPS = [0, 15, 30, 60, 90, 120];
+        var sleepEndsAt = 0;
+        var sleepWarned = false;
+        var sleepBtn = document.getElementById('sleepBtn');
+        function renderSleepButton() {
+            var left = sleepEndsAt ? Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 60000)) : 0;
+            sleepBtn.textContent = left ? '🌙 ' + t('Sleep: %s min', left) : '🌙 ' + t('Sleep: Off');
+        }
+        function cycleSleepTimer() {
+            var left = sleepEndsAt ? Math.ceil((sleepEndsAt - Date.now()) / 60000) : 0;
+            var next = 0;
+            for (var i = 0; i < SLEEP_STEPS.length; i++) {
+                if (SLEEP_STEPS[i] > left) { next = SLEEP_STEPS[i]; break; }
+            }
+            sleepEndsAt = next ? Date.now() + next * 60000 : 0;
+            sleepWarned = false;
+            renderSleepButton();
+            showToast(next ? t('The TV will turn off in %s minutes.', next) : t('Sleep timer off'));
+        }
+        function cancelSleepTimer() {
+            sleepEndsAt = 0;
+            sleepWarned = false;
+            renderSleepButton();
+            showToast(t('Sleep timer cancelled'));
+        }
+        function turnOffTV() {
+            if (!window.webOS || !window.webOS.service) {
+                showToast(t('The TV would turn off now. This is unavailable in this preview.'), 6000);
+                return;
+            }
+            ssapRequest('ssap://system/turnOff', function(ok) {
+                if (!ok) showToast(t('Could not turn off the TV.'), 6000);
+            });
+        }
+        setInterval(function() {
+            if (!sleepEndsAt) return;
+            var remaining = sleepEndsAt - Date.now();
+            if (remaining <= 0) {
+                sleepEndsAt = 0;
+                sleepWarned = false;
+                renderSleepButton();
+                turnOffTV();
+                return;
+            }
+            if (remaining <= 60000 && !sleepWarned) {
+                sleepWarned = true;
+                showToast(t('The TV turns off in 1 minute. Press any key to cancel.'), 15000);
+            }
+            renderSleepButton();
+        }, 5000);
+        sleepBtn.addEventListener('click', cycleSleepTimer);
+        sleepBtn.addEventListener('mouseenter', function() { setMainFocus(sleepBtn); });
+
+        // --- Remote color keys: red/green/yellow/blue open the first four shelf tiles ---
+        var COLOR_KEY_CLASSES = ['ck-red', 'ck-green', 'ck-yellow', 'ck-blue'];
+        var COLOR_KEY_CODES = { 403: 0, 404: 1, 405: 2, 406: 3 };
+        function handleColorKey(keyCode) {
+            if (!Object.prototype.hasOwnProperty.call(COLOR_KEY_CODES, keyCode)) return false;
+            var tile = document.querySelectorAll('#appsGrid .app-tile')[COLOR_KEY_CODES[keyCode]];
+            if (tile) { setMainFocus(tile); launchApp(tile.dataset.id); }
+            return true;
         }
 
         // Curated entries store 'Watch on X' in English; API-built ones are already localized.
@@ -2520,7 +3560,12 @@
             document.getElementById('cfgIpLocate').value = state.ipLocate;
             document.getElementById('cfgLang').value = state.lang;
             document.getElementById('cfgTextSize').value = state.textSize;
+            document.getElementById('cfgNightMode').value = state.nightMode;
+            var profile = activeProfile();
+            document.getElementById('cfgProfileName').value = profile ? profile.name : '';
             document.getElementById('cfgTmdbKey').value = state.tmdbKey;
+            document.getElementById('cfgWolUrl').value = state.wolUrl;
+            document.getElementById('cfgWolMac').value = state.wolMac;
 
             renderAppSelectorGrid();
             settingsModal.classList.add('active');
@@ -2711,7 +3756,7 @@
         document.addEventListener('mousedown', markActivity);
 
         setInterval(function() {
-            if (!screensaverOn && !modalOpen && !drawerOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
+            if (!screensaverOn && !modalOpen && !drawerOpen && !searchOpen && !phoneOpen && Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
                 enterScreensaver();
             }
         }, 10000);
@@ -2728,7 +3773,10 @@
             document.getElementById('cfgIpLocate').value = 'off';
             document.getElementById('cfgLang').value = 'auto';
             document.getElementById('cfgTextSize').value = 'normal';
+            document.getElementById('cfgNightMode').value = 'off';
             document.getElementById('cfgTmdbKey').value = '';
+            document.getElementById('cfgWolUrl').value = '';
+            document.getElementById('cfgWolMac').value = '';
             renderAppSelectorGrid();
             refreshModalNavList();
             showToast(t('Defaults restored'));
@@ -2745,7 +3793,16 @@
             state.ipLocate = document.getElementById('cfgIpLocate').value;
             state.lang = document.getElementById('cfgLang').value;
             state.textSize = document.getElementById('cfgTextSize').value;
+            state.nightMode = document.getElementById('cfgNightMode').value;
             state.tmdbKey = document.getElementById('cfgTmdbKey').value.trim();
+            var wolUrl = document.getElementById('cfgWolUrl').value.trim();
+            var wolMac = document.getElementById('cfgWolMac').value.trim();
+            if ((wolUrl && !WOL_URL_RE.test(wolUrl)) || (wolMac && !MAC_RE.test(wolMac))) {
+                showToast(t('Check the Wake-on-LAN URL (http:// or https://) and MAC address.'), 6000);
+                return;
+            }
+            state.wolUrl = wolUrl;
+            state.wolMac = wolMac;
 
             localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
             localStorage.setItem('fmtv_city', state.city);
@@ -2755,7 +3812,15 @@
             localStorage.setItem('fmtv_ip_locate', state.ipLocate);
             localStorage.setItem('fmtv_lang', state.lang);
             localStorage.setItem('fmtv_text_size', state.textSize);
+            localStorage.setItem('fmtv_night_mode', state.nightMode);
+            var editedProfile = activeProfile();
+            if (editedProfile) editedProfile.name = document.getElementById('cfgProfileName').value.trim().slice(0, 24);
+            saveActiveProfile();
+            renderProfileButton();
+            renderSleepButton();
             localStorage.setItem('fmtv_tmdb_key', state.tmdbKey);
+            localStorage.setItem('fmtv_wol_url', state.wolUrl);
+            localStorage.setItem('fmtv_wol_mac', state.wolMac);
 
             applyStaticTranslations();
             applyPerfMode();
@@ -2781,6 +3846,11 @@
         document.addEventListener('keydown', function(e) {
             lastActivity = Date.now();
             var key = normalizeKey(e);
+            if (sleepWarned) {
+                cancelSleepTimer();
+                e.preventDefault();
+                return;
+            }
             if (screensaverOn) {
                 exitScreensaver();
                 e.preventDefault();
@@ -2803,6 +3873,33 @@
                     } else return;
                     e.preventDefault(); return;
                 }
+            }
+
+            if (phoneOpen) {
+                if (e.keyCode === 461 || key === 'Escape' || key === 'GoBack' || key === 'Enter') {
+                    closePhoneSetup();
+                    e.preventDefault();
+                }
+                return;
+            }
+
+            if (searchOpen) {
+                if (e.keyCode === 461 || key === 'Escape' || key === 'GoBack') {
+                    closeSearch();
+                    e.preventDefault();
+                } else if (key === 'ArrowDown' || (key === 'ArrowRight' && document.activeElement.tagName !== 'INPUT')) {
+                    setSearchFocus(searchNavItems[(searchIndex + 1) % searchNavItems.length]);
+                    e.preventDefault();
+                } else if (key === 'ArrowUp' || (key === 'ArrowLeft' && document.activeElement.tagName !== 'INPUT')) {
+                    setSearchFocus(searchNavItems[(searchIndex - 1 + searchNavItems.length) % searchNavItems.length]);
+                    e.preventDefault();
+                } else if (key === 'Enter') {
+                    var current = searchNavItems[searchIndex];
+                    if (current && current.tagName === 'INPUT') runSearch();
+                    else if (current) current.click();
+                    e.preventDefault();
+                }
+                return;
             }
 
             // Back button on LG Magic Remote (461) or Escape
@@ -2844,6 +3941,8 @@
                 return;
             }
 
+            if (!shelfEdit && handleColorKey(e.keyCode)) { e.preventDefault(); return; }
+
             // Main Dashboard Spatial Navigation
             if (key === 'ArrowRight') {
                 curIndex = (curIndex + 1) % mainNavItems.length;
@@ -2872,6 +3971,8 @@
         applyStaticTranslations();
         applyPerfMode();
         applyTextSize();
+        renderSleepButton();
+        initProfiles();
         renderAppsShelf();
         renderPicks(FALLBACK_MOVIES);
         applyTheme();

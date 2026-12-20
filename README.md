@@ -55,6 +55,13 @@ Modern LG webOS (especially webOS 6, 22, 23, and 24) replaced the classic, snapp
 - **🎬 Movies & Shows Trending Tabs.** Separate tabs for trending movies and TV shows—TMDB-ranked with your optional key, or our built-in zero-key live feed (TVMaze for Shows, curated picks for Movies).
 - **🌤️ Weather & Sun Drawer.** Click the weather widget for an hourly forecast and exact sunrise/sunset times, powered by Open-Meteo.
 - **🌍 Multi-Language.** English, Português (Brasil), Español, Deutsch and Français, following your TV's language or picked in Customize → Language.
+- **▶️ Continue Watching.** Two shelf shortcuts reopen the last app and the last HDMI input you used.
+- **🔍 Where to Watch.** Type (or speak with the TV keyboard's mic) a title and see which streaming services carry it in your region; pick one to open that app. Trending cards also open the service that has the title. Needs a TMDB key.
+- **👤 Household Profiles.** Up to four profiles, each with its own shelf, HDMI devices and theme. The 👤 button switches between them.
+- **🔴🟢🟡🔵 Color Keys.** The remote's red, green, yellow and blue keys open the first four tiles.
+- **🌙 Sleep Timer & Night Mode.** Turn the TV off after 15–120 minutes (any key in the last minute cancels), and dim/warm this screen always or after sunset.
+- **📱 Set Up From Your Phone.** Customize → *Set up from phone* shows a QR code; pick apps and preferences on your phone and send them to the TV.
+- **⏰ Wake-on-LAN for Your PC.** Opening an HDMI port set to *Gaming PC* can call a webhook (e.g. Home Assistant) that wakes the PC.
 - **🌑 OLED-Safe Idle Screensaver.** A pure-black floating clock kicks in after a few minutes idle and gently shifts position to avoid burn-in—dismissed by any key or remote movement.
 - **🎮 Full Magic Remote & D-Pad Support.** Point and click with the LG Magic Remote cursor, or fly across tiles with the directional arrow keys and scroll wheel.
 - **💻 100% Onboard & Independent.** Installed as a native `.ipk` package on your TV. Your computer does **not** need to stay on.
@@ -99,7 +106,7 @@ python scripts/install.py
 ### Step 2B: GUI Install via webOS Dev Manager
 1. Install [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases) (`winget install webosbrew.webOSDevManager` on Windows).
 2. Connect your TV using the IP and Passphrase.
-3. Download [`dist/org.webos.freemytv_1.2.5_all.ipk`](dist/org.webos.freemytv_1.2.5_all.ipk) and click **Install .ipk**.
+3. Download [`dist/org.webos.freemytv_1.5.0_all.ipk`](dist/org.webos.freemytv_1.5.0_all.ipk) and click **Install .ipk**.
 
 ### Step 2C: Install from Android Phone via Termux (No PC Needed)
 Don't have a computer? You can install Free My TV directly from an Android phone on the same Wi-Fi:
@@ -159,7 +166,8 @@ See the full [ROADMAP.md](ROADMAP.md) for detailed technical specifications.
 - [x] **v1.0 — Core 60fps Glass Engine:** Native Luna app launching, Magic Remote + D-Pad spatial nav, 1-command installer.
 - [x] **v1.1 — Live Weather, Sunset Themes & On-TV Customizer:** Open-Meteo integration, TMDB + zero-key live trending feed, and interactive app shelf editor.
 - [x] **v1.2 — Reordering, Quick Drawer & Languages:** D-Pad tile reordering, weather drawer, bundled brand icons, and `EN`/`PT-BR`/`ES`/`DE`/`FR` support. Trailer deep-links from TMDB picks; per-service title deep-links are still open.
-- [ ] **v1.3 — OLED Care Screensaver & Wake-on-LAN 📅:** Built-in pixel-shifting 4K ambient screensaver and automatic Wake-on-LAN packet sender to wake your gaming PC when selecting HDMI.
+- [x] **v1.5 — Everyday Shortcuts:** continue watching, where-to-watch search, household profiles, color keys, sleep timer & night mode, phone setup via QR code, and Wake-on-LAN through a webhook.
+- [ ] **v1.3 — OLED Care Screensaver & Wake-on-LAN 📅:** Pixel-shifting screensaver ✅; 4K ambient photos still open. Wake-on-LAN works through a webhook; sending the packet directly needs root.
 - [ ] **v1.4 — Official Homebrew Repo & Home Button Hook 🚀:** One-click installation from the `webosbrew.org` on-TV store and optional physical Home button binding for rooted TVs.
 - [ ] **v2.0 — Smartphone QR Companion & Smart Home Hub 🌟:** Scan a QR code to configure settings from your phone and trigger Home Assistant lighting webhooks.
 
@@ -172,7 +180,10 @@ See the full [ROADMAP.md](ROADMAP.md) for detailed technical specifications.
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Weather, sunrise/sunset, city lookup | Always (uses your city, or São Paulo by default) |
 | ipapi.co | Approximate location from your public IP | **Only if enabled** in Customize → *Auto-locate by IP* |
 | TVMaze (`api.tvmaze.com`) | Zero-key trending shows | Shows tab without a TMDB key |
-| TMDB (`api.themoviedb.org`) | Trending movies/shows | Only with your key. v3 keys only work as a URL query parameter; prefer the v4 token (sent as a header). The key is stored in plain text in the TV's `localStorage` |
+| TMDB (`api.themoviedb.org`) | Trending movies/shows, search and where-to-watch | Only with your key. v3 keys only work as a URL query parameter; prefer the v4 token (sent as a header). The key is stored in plain text in the TV's `localStorage` |
+| ntfy.sh | Phone setup relay: the TV's app list and the settings you send from your phone | Only while the *Set up from phone* screen is open, on a random one-time channel. Anyone who learns the channel name can read those messages; ntfy.sh keeps them for up to 12 hours. The TMDB key is never sent |
+| Your Wake-on-LAN webhook | Wakes your PC (sends the MAC address you entered) | Only if you set a webhook URL and open an HDMI port set to *Gaming PC* |
+| TV's local SSAP socket (`ws://127.0.0.1:3000`) | Listing installed apps on newer webOS, and turning the TV off for the sleep timer | Stays on the TV |
 
 No telemetry, no ads, no other destinations.
 
@@ -188,14 +199,14 @@ free-my-webos/
 │   ├── webOSTV.js         # Official LG webOS JavaScript service library
 │   └── assets/            # App icons & splash screens
 ├── dist/
-│   └── org.webos.freemytv_1.2.5_all.ipk
+│   └── org.webos.freemytv_1.5.0_all.ipk
 ├── docs/                  # Live preview & visual assets
 └── scripts/
     ├── build.py           # Cross-platform .ipk compiler (ares-package + pure Python fallback)
     └── install.py         # Automated SSDP TV discovery, SSH key pairing & Luna installer
 ```
 
-- **Zero Framework Bloat:** Written in pure, hardware-accelerated HTML5, CSS3, and vanilla JavaScript. The entire `.ipk` package is under **80 KB**.
+- **Zero Framework Bloat:** Written in pure, hardware-accelerated HTML5, CSS3, and vanilla JavaScript. The entire `.ipk` package is under **100 KB**.
 - **Direct Luna Bus IPC:** Calls `luna://com.webos.applicationManager/launch` directly from the TV's local web engine (with automatic fallback to `luna://org.webosbrew.hbchannel.service/exec`).
 
 ---
@@ -204,7 +215,8 @@ free-my-webos/
 
 - Inspired by [simbasjungles/free-my-tv](https://github.com/simbasjungles/free-my-tv) (for Google TV).
 - Built for the [webOS Homebrew](https://webosbrew.org/) and LG TV community.
-- Weather data by [Open-Meteo](https://open-meteo.com/) · Movie metadata by [TMDB](https://www.themoviedb.org/) & [TVMaze](https://www.tvmaze.com/).
+- Weather data by [Open-Meteo](https://open-meteo.com/) · Movie metadata by [TMDB](https://www.themoviedb.org/) & [TVMaze](https://www.tvmaze.com/) · Streaming availability by [JustWatch](https://www.justwatch.com/) via TMDB.
+- QR codes by [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, © Kazuhiko Arase) · Phone relay by [ntfy.sh](https://ntfy.sh/).
 
 Released under the [MIT License](LICENSE). Fork it, vibe code it, make your TV yours.
 
@@ -259,6 +271,13 @@ O webOS moderno da LG (especialmente webOS 6, 22, 23 e 24) substituiu a clássic
 - **🎬 Abas de Filmes e Séries em Alta.** Abas separadas para filmes e séries em alta — ranqueadas pelo TMDB com sua chave opcional, ou nosso feed ao vivo sem chave (TVMaze para séries, curadoria para filmes).
 - **🌤️ Gaveta de Clima e Sol.** Clique no widget de clima para ver a previsão hora a hora e os horários exatos de nascer/pôr do sol, via Open-Meteo.
 - **🌍 Multi-idioma.** English, Português (Brasil), Español, Deutsch e Français, seguindo o idioma da TV ou escolhido em Personalizar → Language.
+- **▶️ Continuar Assistindo.** Dois atalhos na prateleira reabrem o último app e a última entrada HDMI usados.
+- **🔍 Onde Assistir.** Digite (ou fale com o microfone do teclado da TV) um título e veja em quais streamings ele está na sua região; escolha um para abrir o app. Os cards em alta também abrem o serviço que tem o título. Precisa de uma chave do TMDB.
+- **👤 Perfis da Casa.** Até quatro perfis, cada um com sua prateleira, dispositivos HDMI e tema. O botão 👤 alterna entre eles.
+- **🔴🟢🟡🔵 Botões Coloridos.** Os botões vermelho, verde, amarelo e azul do controle abrem os quatro primeiros blocos.
+- **🌙 Timer de Desligar e Modo Noturno.** Desliga a TV depois de 15 a 120 minutos (qualquer tecla no último minuto cancela) e escurece/esquenta esta tela sempre ou depois do pôr do sol.
+- **📱 Configure pelo Celular.** Personalizar → *Configurar pelo celular* mostra um QR code; escolha apps e preferências no celular e envie para a TV.
+- **⏰ Wake-on-LAN para o PC.** Abrir uma porta HDMI marcada como *PC Gamer* pode chamar um webhook (por exemplo, do Home Assistant) que liga o PC.
 - **🌑 Screensaver Seguro para OLED.** Um relógio flutuante em tela totalmente preta aparece após alguns minutos parado e muda de posição aos poucos para evitar marcação de imagem — some com qualquer tecla ou movimento do controle.
 - **🎮 Suporte Completo ao Magic Remote e D-Pad.** Aponte e clique com o cursor do Magic Remote da LG, ou navegue pelos cards com as setas direcionais e a roda de rolagem.
 - **💻 100% Independente na TV.** Instalado como um pacote `.ipk` nativo na sua TV. Seu computador **não** precisa ficar ligado.
@@ -303,7 +322,7 @@ python scripts/install.py
 ### Passo 2B: Instalação via Interface Gráfica (webOS Dev Manager)
 1. Instale o [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases) (`winget install webosbrew.webOSDevManager` no Windows).
 2. Conecte sua TV usando o IP e a Senha.
-3. Baixe o [`dist/org.webos.freemytv_1.2.5_all.ipk`](dist/org.webos.freemytv_1.2.5_all.ipk) e clique em **Install .ipk**.
+3. Baixe o [`dist/org.webos.freemytv_1.5.0_all.ipk`](dist/org.webos.freemytv_1.5.0_all.ipk) e clique em **Install .ipk**.
 
 ### Passo 2C: Instalação pelo Celular Android via Termux (Sem PC)
 Não tem um computador por perto? Você pode instalar o Free My TV direto pelo seu celular Android na mesma rede Wi-Fi:
@@ -353,7 +372,8 @@ Veja o [ROADMAP.md](ROADMAP.md) completo para as especificações técnicas deta
 - [x] **v1.0 — Motor de Vidro 60fps:** Abertura nativa de apps via Luna, navegação espacial com Magic Remote + D-Pad, instalador em 1 comando.
 - [x] **v1.1 — Clima ao Vivo, Temas de Pôr do Sol e Personalizador na TV:** Integração com Open-Meteo, TMDB + feed de tendências sem chave, e editor interativo da prateleira de apps.
 - [x] **v1.2 — Reordenação, Gaveta Rápida e Idiomas:** reordenação por D-Pad, gaveta do clima, ícones de marca embutidos e suporte a `EN`/`PT-BR`/`ES`/`DE`/`FR`. Deep-link de trailers do TMDB; deep-links por serviço ainda em aberto.
-- [ ] **v1.3 — Proteção de Tela OLED e Wake-on-LAN 📅:** Protetor de tela ambiente 4K com deslocamento de pixels embutido e envio automático de pacotes Wake-on-LAN para acordar seu PC gamer ao selecionar o HDMI.
+- [x] **v1.5 — Atalhos do Dia a Dia:** continuar assistindo, busca de onde assistir, perfis da casa, botões coloridos, timer de desligar e modo noturno, configuração pelo celular via QR code e Wake-on-LAN por webhook.
+- [ ] **v1.3 — Proteção de Tela OLED e Wake-on-LAN 📅:** Protetor com deslocamento de pixels ✅; fotos ambiente 4K ainda em aberto. O Wake-on-LAN funciona por webhook; enviar o pacote direto exige root.
 - [ ] **v1.4 — Repositório Oficial no Homebrew e Atalho do Botão Home 🚀:** Instalação em um clique pela loja na TV do `webosbrew.org` e vínculo opcional do botão físico Home para TVs com root.
 - [ ] **v2.0 — Companheiro QR no Celular e Hub Smart Home 🌟:** Escaneie um QR code para configurar pelo celular e disparar webhooks de iluminação do Home Assistant.
 
@@ -366,7 +386,10 @@ Veja o [ROADMAP.md](ROADMAP.md) completo para as especificações técnicas deta
 | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Clima, nascer/pôr do sol e busca da cidade | Sempre (usa sua cidade ou São Paulo por padrão) |
 | ipapi.co | Localização aproximada pelo seu IP público | **Só se ativado** em Personalizar → *Auto-locate by IP* |
 | TVMaze (`api.tvmaze.com`) | Séries em alta sem chave | Aba Shows sem chave TMDB |
-| TMDB (`api.themoviedb.org`) | Filmes/séries em alta | Só com a sua chave. Chaves v3 só funcionam na query string da URL; prefira o token v4 (enviado em cabeçalho). A chave fica em texto simples no `localStorage` da TV |
+| TMDB (`api.themoviedb.org`) | Filmes/séries em alta, busca e onde assistir | Só com a sua chave. Chaves v3 só funcionam na query string da URL; prefira o token v4 (enviado em cabeçalho). A chave fica em texto simples no `localStorage` da TV |
+| ntfy.sh | Ponte da configuração pelo celular: a lista de apps da TV e as configurações enviadas do celular | Só enquanto a tela *Configurar pelo celular* está aberta, num canal aleatório de uso único. Quem souber o nome do canal pode ler essas mensagens; o ntfy.sh as guarda por até 12 horas. A chave do TMDB nunca é enviada |
+| Seu webhook de Wake-on-LAN | Liga o seu PC (envia o endereço MAC informado) | Só se você configurar a URL e abrir uma porta HDMI marcada como *PC Gamer* |
+| Socket SSAP local da TV (`ws://127.0.0.1:3000`) | Listar apps instalados em webOS novos e desligar a TV no timer | Fica dentro da TV |
 
 Sem telemetria, sem anúncios, sem outros destinos.
 
@@ -382,14 +405,14 @@ free-my-webos/
 │   ├── webOSTV.js         # Biblioteca oficial de serviços JavaScript do LG webOS
 │   └── assets/            # Ícones e telas de splash do app
 ├── dist/
-│   └── org.webos.freemytv_1.2.5_all.ipk
+│   └── org.webos.freemytv_1.5.0_all.ipk
 ├── docs/                  # Preview ao vivo e recursos visuais
 └── scripts/
     ├── build.py           # Compilador .ipk multiplataforma (ares-package + fallback em Python puro)
     └── install.py         # Descoberta de TV via SSDP, pareamento de chave SSH e instalador via Luna
 ```
 
-- **Zero Dependência de Frameworks:** Escrito em HTML5, CSS3 e JavaScript puro acelerado por hardware. O pacote `.ipk` inteiro tem menos de **80 KB**.
+- **Zero Dependência de Frameworks:** Escrito em HTML5, CSS3 e JavaScript puro acelerado por hardware. O pacote `.ipk` inteiro tem menos de **100 KB**.
 - **IPC Direto pelo Barramento Luna:** Chama `luna://com.webos.applicationManager/launch` diretamente do motor web local da TV (com fallback automático para `luna://org.webosbrew.hbchannel.service/exec`).
 
 ---
