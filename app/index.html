@@ -1074,6 +1074,7 @@
                 <button class="header-btn nav-item" id="customizeBtn" data-tag="Personalize" data-title="Customize Shelf & Settings" data-desc="Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.">
                     <span>⚙️ Customize</span>
                 </button>
+                <button class="header-btn nav-item" id="profileBtn" data-tag="Profiles" data-title="Switch profile" data-desc="Each person keeps their own shelf, HDMI devices and theme. Press to switch."></button>
                 <button class="header-btn nav-item" id="sleepBtn" data-tag="Sleep timer" data-title="Sleep timer" data-desc="Press to cycle 15, 30, 60, 90 or 120 minutes. The TV turns off when the time runs out."></button>
                 <div class="weather-widget nav-item" id="weatherWidget" data-tag="Live Forecast" data-title="Local Weather & Sunset" data-desc="Live temperature and sky conditions powered by Open-Meteo.">
                     <span id="weatherIcon">☀️</span>
@@ -1217,6 +1218,25 @@
                     <div class="field-group" style="grid-column: span 2;">
                         <label>TMDB API Key (Optional)</label>
                         <input type="text" class="field-input modal-nav" id="cfgTmdbKey" placeholder="Optional for TMDB Trending">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="modal-section-title">4. Household Profiles</div>
+                <p style="color: var(--text-secondary); margin: 0 0 12px;">Each profile keeps its own shelf, HDMI devices and theme.</p>
+                <div class="settings-row">
+                    <div class="field-group">
+                        <label>Profile Name</label>
+                        <input type="text" class="field-input modal-nav" id="cfgProfileName" placeholder="Home">
+                    </div>
+                    <div class="field-group">
+                        <label>&nbsp;</label>
+                        <button class="btn-secondary modal-nav" id="addProfileBtn">New profile</button>
+                    </div>
+                    <div class="field-group">
+                        <label>&nbsp;</label>
+                        <button class="btn-secondary modal-nav" id="deleteProfileBtn">Delete this profile</button>
                     </div>
                 </div>
             </div>
@@ -1816,6 +1836,81 @@
                 'Off': 'Désactivé',
                 'Always on': 'Toujours activé',
                 'After sunset': 'Après le coucher du soleil'
+            }
+        });
+
+        addStrings({
+            pt: {
+                'Profiles': 'Perfis',
+                'Switch profile': 'Trocar perfil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Cada pessoa tem sua própria prateleira, dispositivos HDMI e tema. Pressione para trocar.',
+                '4. Household Profiles': '4. Perfis da Casa',
+                'Household Profiles': 'Perfis da Casa',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Cada perfil guarda sua própria prateleira, dispositivos HDMI e tema.',
+                'Profile Name': 'Nome do Perfil',
+                'Home': 'Casa',
+                'New profile': 'Novo perfil',
+                'Delete this profile': 'Excluir este perfil',
+                'Profile: %s': 'Perfil: %s',
+                'Profile %s': 'Perfil %s',
+                'Add profiles in Customize → Household Profiles.': 'Adicione perfis em Personalizar → Perfis da Casa.',
+                'Up to %s profiles': 'Até %s perfis',
+                'Keep at least one profile': 'Mantenha pelo menos um perfil',
+                'Profile deleted: %s': 'Perfil excluído: %s'
+            },
+            es: {
+                'Profiles': 'Perfiles',
+                'Switch profile': 'Cambiar perfil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Cada persona tiene su propia estantería, dispositivos HDMI y tema. Pulsa para cambiar.',
+                '4. Household Profiles': '4. Perfiles de la Casa',
+                'Household Profiles': 'Perfiles de la Casa',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Cada perfil guarda su propia estantería, dispositivos HDMI y tema.',
+                'Profile Name': 'Nombre del Perfil',
+                'Home': 'Casa',
+                'New profile': 'Nuevo perfil',
+                'Delete this profile': 'Eliminar este perfil',
+                'Profile: %s': 'Perfil: %s',
+                'Profile %s': 'Perfil %s',
+                'Add profiles in Customize → Household Profiles.': 'Añade perfiles en Personalizar → Perfiles de la Casa.',
+                'Up to %s profiles': 'Hasta %s perfiles',
+                'Keep at least one profile': 'Mantén al menos un perfil',
+                'Profile deleted: %s': 'Perfil eliminado: %s'
+            },
+            de: {
+                'Profiles': 'Profile',
+                'Switch profile': 'Profil wechseln',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Jede Person hat ihr eigenes Regal, HDMI-Geräte und Design. Drücken zum Wechseln.',
+                '4. Household Profiles': '4. Haushaltsprofile',
+                'Household Profiles': 'Haushaltsprofile',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Jedes Profil speichert eigenes Regal, HDMI-Geräte und Design.',
+                'Profile Name': 'Profilname',
+                'Home': 'Zuhause',
+                'New profile': 'Neues Profil',
+                'Delete this profile': 'Dieses Profil löschen',
+                'Profile: %s': 'Profil: %s',
+                'Profile %s': 'Profil %s',
+                'Add profiles in Customize → Household Profiles.': 'Profile hinzufügen unter Anpassen → Haushaltsprofile.',
+                'Up to %s profiles': 'Bis zu %s Profile',
+                'Keep at least one profile': 'Mindestens ein Profil behalten',
+                'Profile deleted: %s': 'Profil gelöscht: %s'
+            },
+            fr: {
+                'Profiles': 'Profils',
+                'Switch profile': 'Changer de profil',
+                'Each person keeps their own shelf, HDMI devices and theme. Press to switch.': 'Chacun garde son étagère, ses appareils HDMI et son thème. Appuyez pour changer.',
+                '4. Household Profiles': '4. Profils du Foyer',
+                'Household Profiles': 'Profils du Foyer',
+                'Each profile keeps its own shelf, HDMI devices and theme.': 'Chaque profil garde son étagère, ses appareils HDMI et son thème.',
+                'Profile Name': 'Nom du Profil',
+                'Home': 'Maison',
+                'New profile': 'Nouveau profil',
+                'Delete this profile': 'Supprimer ce profil',
+                'Profile: %s': 'Profil : %s',
+                'Profile %s': 'Profil %s',
+                'Add profiles in Customize → Household Profiles.': 'Ajoutez des profils dans Personnaliser → Profils du Foyer.',
+                'Up to %s profiles': 'Jusqu’à %s profils',
+                'Keep at least one profile': 'Gardez au moins un profil',
+                'Profile deleted: %s': 'Profil supprimé : %s'
             }
         });
 
@@ -2577,6 +2672,85 @@
             btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
         });
 
+        // --- Household Profiles: each keeps its own shelf, HDMI devices and theme ---
+        var MAX_PROFILES = 4;
+        var profiles = [];
+        var activeProfileId = '';
+        try { profiles = JSON.parse(localStorage.getItem('fmtv_profiles') || '[]'); } catch (e) { profiles = []; }
+        if (!Array.isArray(profiles)) profiles = [];
+        try { activeProfileId = localStorage.getItem('fmtv_profile_id') || ''; } catch (e) {}
+
+        function newProfileId() { return 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000); }
+        function activeProfile() { return arrFind(profiles, function(p) { return p.id === activeProfileId; }); }
+        function profileName(p) { return (p && p.name) || t('Home'); }
+        function persistProfiles() {
+            try {
+                localStorage.setItem('fmtv_profiles', JSON.stringify(profiles));
+                localStorage.setItem('fmtv_profile_id', activeProfileId);
+            } catch (e) {}
+        }
+        function initProfiles() {
+            if (!profiles.length) {
+                // The first profile takes over whatever was configured before profiles existed.
+                profiles.push({ id: newProfileId(), name: '', favorites: state.favorites.slice(), theme: state.theme, hdmiDevices: shallowClone(state.hdmiDevices) });
+            }
+            if (!activeProfile()) activeProfileId = profiles[0].id;
+            persistProfiles();
+            renderProfileButton();
+        }
+        function saveActiveProfile() {
+            var p = activeProfile();
+            if (!p) return;
+            p.favorites = state.favorites.slice();
+            p.theme = state.theme;
+            p.hdmiDevices = shallowClone(state.hdmiDevices);
+            persistProfiles();
+        }
+        function renderProfileButton() {
+            // Profile names are typed by the viewer, so they are set as text.
+            document.getElementById('profileBtn').textContent = '👤 ' + profileName(activeProfile());
+        }
+        function switchProfile(id) {
+            saveActiveProfile();
+            activeProfileId = id;
+            var p = activeProfile();
+            state.favorites = (p.favorites && p.favorites.length ? p.favorites : DEFAULT_FAVORITES).slice();
+            state.theme = p.theme || 'auto';
+            state.hdmiDevices = shallowClone(p.hdmiDevices || {});
+            try {
+                localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
+                localStorage.setItem('fmtv_theme', state.theme);
+                localStorage.setItem('fmtv_hdmi_devices', JSON.stringify(state.hdmiDevices));
+            } catch (e) {}
+            persistProfiles();
+            renderProfileButton();
+            renderAppsShelf();
+            applyTheme();
+            showToast(t('Profile: %s', profileName(p)));
+        }
+        document.getElementById('profileBtn').addEventListener('click', function() {
+            if (profiles.length < 2) { showToast(t('Add profiles in Customize → Household Profiles.'), 5000); return; }
+            var i = arrFindIndex(profiles, function(p) { return p.id === activeProfileId; });
+            switchProfile(profiles[(i + 1) % profiles.length].id);
+        });
+        document.getElementById('profileBtn').addEventListener('mouseenter', function() { setMainFocus(document.getElementById('profileBtn')); });
+        document.getElementById('addProfileBtn').addEventListener('click', function() {
+            if (profiles.length >= MAX_PROFILES) { showToast(t('Up to %s profiles', MAX_PROFILES)); return; }
+            var p = { id: newProfileId(), name: t('Profile %s', profiles.length + 1), favorites: DEFAULT_FAVORITES.slice(), theme: 'auto', hdmiDevices: {} };
+            profiles.push(p);
+            switchProfile(p.id);
+            openSettingsModal();
+        });
+        document.getElementById('deleteProfileBtn').addEventListener('click', function() {
+            if (profiles.length < 2) { showToast(t('Keep at least one profile')); return; }
+            var gone = activeProfile();
+            profiles = profiles.filter(function(p) { return p.id !== activeProfileId; });
+            activeProfileId = '';
+            switchProfile(profiles[0].id);
+            showToast(t('Profile deleted: %s', profileName(gone)));
+            openSettingsModal();
+        });
+
         // --- Sleep Timer: turns the TV off through SSAP when the time runs out ---
         var SLEEP_STEPS = [0, 15, 30, 60, 90, 120];
         var sleepEndsAt = 0;
@@ -2831,6 +3005,8 @@
             document.getElementById('cfgLang').value = state.lang;
             document.getElementById('cfgTextSize').value = state.textSize;
             document.getElementById('cfgNightMode').value = state.nightMode;
+            var profile = activeProfile();
+            document.getElementById('cfgProfileName').value = profile ? profile.name : '';
             document.getElementById('cfgTmdbKey').value = state.tmdbKey;
 
             renderAppSelectorGrid();
@@ -3069,6 +3245,11 @@
             localStorage.setItem('fmtv_lang', state.lang);
             localStorage.setItem('fmtv_text_size', state.textSize);
             localStorage.setItem('fmtv_night_mode', state.nightMode);
+            var editedProfile = activeProfile();
+            if (editedProfile) editedProfile.name = document.getElementById('cfgProfileName').value.trim().slice(0, 24);
+            saveActiveProfile();
+            renderProfileButton();
+            renderSleepButton();
             localStorage.setItem('fmtv_tmdb_key', state.tmdbKey);
 
             applyStaticTranslations();
@@ -3194,6 +3375,7 @@
         applyPerfMode();
         applyTextSize();
         renderSleepButton();
+        initProfiles();
         renderAppsShelf();
         renderPicks(FALLBACK_MOVIES);
         applyTheme();
