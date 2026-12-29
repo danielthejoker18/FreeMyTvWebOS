@@ -8,6 +8,8 @@ Loads a copy of app/index.html in headless Chrome once per language and checks:
   - every language has exactly the same translation keys, and every English string
     that the HTML/JS asks t() for has a translation entry (catches typos and
     forgotten strings when someone adds UI text)
+  - the crypto cards format a (fixed) Binance response, whatever order it arrives in
+  - Light / Dark / Auto pick the right theme, including values saved by older versions
 
 Usage: python scripts/browser_test.py [--chrome PATH]
 """
@@ -24,12 +26,19 @@ REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(REPO_DIR, "app", "index.html")
 
 EXPECTED = {  # language -> (element id, expected text)
-    "en": ("customizeBtn", "Customize"),
-    "pt": ("customizeBtn", "Personalizar"),
-    "es": ("customizeBtn", "Personalizar"),
-    "de": ("customizeBtn", "Anpassen"),
-    "fr": ("customizeBtn", "Personnaliser"),
+    "en": ("openBtn", "Open"),
+    "pt": ("openBtn", "Abrir"),
+    "es": ("openBtn", "Abrir"),
+    "de": ("openBtn", "Öffnen"),
+    "fr": ("openBtn", "Ouvrir"),
 }
+
+EXPECTED_CRYPTO = ["BTC Bitcoin $47,970.00 −1.48% (24h)", "SOL Solana $58.95 +0.00% (24h)",
+                   "ETH Ethereum $1,534.69 −1.19% (24h)", "BNB BNB $457.70 +0.50% (24h)"]
+EXPECTED_SPARK = "0.0,38.0 60.0,2.0 120.0,20.0"
+# saved value, is it night? -> light theme on?
+EXPECTED_LIGHT = {"light/night": True, "dark/day": False, "auto/day": True, "auto/night": False,
+                  "day/night": True, "oled/day": False, "night/day": False}
 
 # Runs inside the page after boot and reports into <pre id="__result">.
 PROBE = r"""
@@ -41,19 +50,30 @@ setTimeout(function () {
   });
   // Every translatable English string used in markup must exist in the dictionary.
   var seen = {};
-  // Picks (titles, plots) come from data feeds and are intentionally left untranslated.
-  document.querySelectorAll('[data-tag]:not(.pick-card),[data-title]:not(.pick-card),[data-desc]:not(.pick-card)').forEach(function (el) {
-    ['tag', 'title', 'desc'].forEach(function (k) {
-      var v = el.getAttribute('data-' + k);
-      if (v) seen[v] = 1;
-    });
-  });
-  DEFAULT_CATALOG.forEach(function (a) { seen[a.tag] = 1; seen[a.desc] = 1; });
+  document.querySelectorAll('header [aria-label]').forEach(function (el) { seen[el.getAttribute('aria-label')] = 1; });
+  DEFAULT_CATALOG.forEach(function (a) { seen[a.desc] = 1; });
   Object.keys(seen).forEach(function (v) {
-    var isBrand = DEFAULT_CATALOG.some(function (a) { return a.title === v; }) || /^HDMI \d$/.test(v);
-    if (!isBrand && !Object.prototype.hasOwnProperty.call(I18N.pt, v)) out.missing.push(v);
+    if (!Object.prototype.hasOwnProperty.call(I18N.pt, v)) out.missing.push(v);
   });
-  out.text = document.getElementById('customizeBtn').textContent.replace(/^\s+|\s+$/g, '').replace('⚙️ ', '');
+  renderCrypto([
+    { symbol: 'BNBUSDT', lastPrice: '457.70000000', priceChangePercent: '0.500' },
+    { symbol: 'BTCUSDT', lastPrice: '47970.00000000', priceChangePercent: '-1.477' },
+    { symbol: 'SOLUSDT', lastPrice: '58.95000000', priceChangePercent: '0.000' },
+    { symbol: 'ETHUSDT', lastPrice: '1534.69000000', priceChangePercent: '-1.192' }
+  ]);
+  out.crypto = coinEls.map(function (el) { return el.textContent.replace(/\s+/g, ' ').trim(); });
+  renderSpark(coinEls[0], [[0, '1', 0, 0, '3'], [0, '3', 0, 0, '2']]);
+  out.spark = coinEls[0].querySelector('polyline').getAttribute('points');
+  out.light = {};
+  ['light/night', 'dark/day', 'auto/day', 'auto/night', 'day/night', 'oled/day', 'night/day'].forEach(function (c) {
+    localStorage.setItem('fmtv_theme', c.split('/')[0]);
+    state.theme = savedTheme();
+    state.sunrise = c.split('/')[1] === 'night' ? '24:00' : '00:00';
+    state.sunset = '24:00';
+    applyTheme();
+    out.light[c] = document.documentElement.classList.contains('theme-light');
+  });
+  out.text = document.getElementById('openBtn').textContent;
   var pre = document.createElement('pre');
   pre.id = '__result';
   pre.textContent = JSON.stringify(out);
@@ -109,10 +129,16 @@ def main():
             if result["errors"]:
                 failures.append(f"{lang}: uncaught JS errors: {result['errors'][:3]}")
             if result["text"] != expected:
-                failures.append(f"{lang}: expected Customize button '{expected}', got '{result['text']}'")
+                failures.append(f"{lang}: expected Open button '{expected}', got '{result['text']}'")
             if lang == "en":  # dictionary checks are language independent; report once
                 if result["keyDiff"]:
                     failures.append(f"translation keys differ in: {result['keyDiff']}")
+                if result["crypto"] != EXPECTED_CRYPTO:
+                    failures.append(f"crypto ticker: expected {EXPECTED_CRYPTO}, got {result['crypto']}")
+                if result["spark"] != EXPECTED_SPARK:
+                    failures.append(f"sparkline: expected {EXPECTED_SPARK}, got {result['spark']}")
+                if result["light"] != EXPECTED_LIGHT:
+                    failures.append(f"themes: expected {EXPECTED_LIGHT}, got {result['light']}")
                 if result["missing"]:
                     failures.append(f"strings without translations: {result['missing']}")
             print(f"[*] {lang}: ok" if not any(x.startswith(lang + ":") for x in failures) else f"[!] {lang}: failed")

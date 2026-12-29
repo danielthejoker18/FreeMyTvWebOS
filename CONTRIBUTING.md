@@ -6,7 +6,7 @@ Thanks for helping! The whole app is one file, [`app/index.html`](app/index.html
 - **ES5 only** in the app's JavaScript: no `const`/`let`, arrow functions, template literals, `Array.prototype.find` or `async/await`. webOS 3.x runs Chromium 38. CI enforces this.
 - Add a flexbox fallback before any `display: grid`, and guard `fetch` (see existing code).
 - No new network destinations without listing them in the README's "Network requests" table. No telemetry.
-- All third-party text (TMDB, TVMaze) must be set with `textContent`, never `innerHTML`.
+- All third-party text (city names, installed app titles) must be set with `textContent`, never `innerHTML`.
 
 ## Workflow
 1. Edit `app/index.html`.

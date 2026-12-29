@@ -6,32 +6,40 @@
     <title>Free My TV</title>
     <script src="webOSTV.js"></script>
     <style>
+        /* Colors live here only: dark by default, overridden by the light theme class on <html>.
+           No blur, glow or scale animations anywhere, so the TV's GPU stays idle.
+           Flex children are spaced with margins: flexbox `gap` needs Chromium 84+ and
+           LG only ships that from webOS 22 on. */
         :root {
-            --bg-gradient: radial-gradient(circle at 50% -10%, #171d33 0%, #0a0e1a 55%, #04060a 100%);
-            --glass-shelf: rgba(255, 255, 255, 0.07);
-            --glass-border: rgba(255, 255, 255, 0.13);
-            --glass-focus-border: rgba(255, 255, 255, 0.95);
-            --text-primary: #f5f5f7;
-            --text-secondary: rgba(245, 245, 247, 0.65);
-            --accent: #0a84ff;
+            --bg: #08090c;
+            --surface: #17181c;
+            --surface-strong: #2a2b32;
+            --border: rgba(255, 255, 255, 0.12);
+            --focus: #ffffff;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b2ba;
+            --accent: #4da3ff;
+            --button: #ffffff;
+            --button-text: #0b0c10;
+            --segment: #5c5e66;
+            --up: #4ade6a;
+            --down: #ff6161;
         }
 
-        :root.theme-day,
-        body.theme-day {
-            --bg-gradient: radial-gradient(circle at 50% -10%, #2b4c7e 0%, #152744 55%, #091326 100%);
-            --glass-shelf: rgba(255, 255, 255, 0.11);
-        }
-
-        :root.theme-sunset,
-        body.theme-sunset {
-            --bg-gradient: radial-gradient(circle at 50% -10%, #4a2138 0%, #1e132a 55%, #08060c 100%);
-            --accent: #ff9f0a;
-        }
-
-        :root.theme-oled,
-        body.theme-oled {
-            --bg-gradient: radial-gradient(circle at 50% -10%, #0a0c12 0%, #000000 60%, #000000 100%);
-            --glass-shelf: rgba(255, 255, 255, 0.04);
+        :root.theme-light {
+            --bg: #eef0f3;
+            --surface: #ffffff;
+            --surface-strong: #dfe2e8;
+            --border: rgba(0, 0, 0, 0.14);
+            --focus: #0b0c10;
+            --text-primary: #0b0c10;
+            --text-secondary: #555963;
+            --accent: #0060d0;
+            --button: #0b0c10;
+            --button-text: #ffffff;
+            --segment: #cdd1d8;
+            --up: #117a33;
+            --down: #c4232b;
         }
 
         * {
@@ -42,379 +50,215 @@
             -webkit-user-select: none;
         }
 
-        html {
-            background-color: #04060a;
-        }
+        html, body { background: var(--bg); }
 
         body {
             width: 100vw;
             height: 100vh;
-            background-color: #04060a;
-            background: var(--bg-gradient);
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: "LG Smart UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             color: var(--text-primary);
             overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            position: relative;
         }
 
-        body.theme-ready {
-            transition: background 1.2s ease;
+        button {
+            font-family: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+            outline: none;
+            cursor: pointer;
         }
 
-        /* High Performance Mode (Low GPU overhead for TVs like 55NANO81 / webOS 24) */
-        :root.perf-mode .ambient-glow,
-        body.perf-mode .ambient-glow {
-            display: none !important;
-        }
-
-        :root.perf-mode .shelf-wrapper,
-        body.perf-mode .shelf-wrapper,
-        :root.perf-mode .header-btn,
-        body.perf-mode .header-btn,
-        :root.perf-mode .weather-widget,
-        body.perf-mode .weather-widget,
-        :root.perf-mode .modal-backdrop,
-        body.perf-mode .modal-backdrop,
-        :root.perf-mode .weather-drawer,
-        body.perf-mode .weather-drawer,
-        :root.perf-mode .screensaver,
-        body.perf-mode .screensaver {
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
-        }
-
-        :root.perf-mode .shelf-wrapper,
-        body.perf-mode .shelf-wrapper {
-            background: rgba(14, 18, 28, 0.92);
-        }
-
-        :root.perf-mode .header-btn,
-        body.perf-mode .header-btn,
-        :root.perf-mode .weather-widget,
-        body.perf-mode .weather-widget {
-            background: rgba(22, 28, 42, 0.92);
-        }
-
-        :root.perf-mode .modal-backdrop,
-        body.perf-mode .modal-backdrop {
-            background: rgba(6, 8, 14, 0.96);
-        }
-
-        :root.perf-mode .weather-drawer,
-        body.perf-mode .weather-drawer {
-            background: rgba(10, 14, 24, 0.96);
-        }
-
-        :root.perf-mode .app-tile.focused,
-        body.perf-mode .app-tile.focused,
-        :root.perf-mode .pick-card.focused,
-        body.perf-mode .pick-card.focused {
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
-        }
-
-        /* Ambient Dynamic Glow */
-        .ambient-glow {
-            position: absolute;
-            top: -15%;
-            left: 25%;
-            width: 50%;
-            height: 50%;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(10, 132, 255, 0.18) 0%, rgba(0, 0, 0, 0) 70%);
-            filter: blur(60px);
-            pointer-events: none;
-            /* Only opacity/transform animate (compositor-only). The gradient color itself
-               snaps instantly on focus change so the GPU never re-blurs mid-transition
-               while rapidly navigating with the remote's D-Pad. */
-            transition: opacity 0.35s ease;
-            will-change: opacity;
-            z-index: 1;
-        }
-
-        .container {
-            position: relative;
-            z-index: 10;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            padding: 34px 54px;
-            justify-content: space-between;
-        }
+        .container { padding: 40px 56px; }
+        .focused { box-shadow: 0 0 0 3px var(--focus); }
 
         /* Top Bar */
         header {
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-end;
             align-items: center;
+            min-height: 56px;
         }
 
-        .brand-group {
+        header svg {
+            width: 26px;
+            height: 26px;
+            vertical-align: middle;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .icon-btn {
+            position: relative;
+            width: 52px;
+            height: 52px;
+            margin-right: 16px;
+            border-radius: 26px;
+            color: var(--text-secondary);
+        }
+
+        .icon-btn.focused { color: var(--text-primary); }
+
+        .icon-btn.focused::after {
+            content: attr(aria-label);
+            position: absolute;
+            top: 62px;
+            right: 0;
+            font-size: 18px;
+            white-space: nowrap;
+        }
+
+        .segmented {
             display: flex;
-            align-items: center;
-            gap: 14px;
+            border-radius: 28px;
+            border: 2px solid var(--border);
         }
 
-        .brand-logo {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #0a84ff, #0050c8);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 4px 15px rgba(10, 132, 255, 0.4);
+        .segmented button {
+            height: 52px;
+            padding: 0 26px;
+            border-radius: 26px;
+            font-size: 22px;
         }
 
-        .brand-logo svg {
-            width: 19px;
-            height: 19px;
-            fill: #ffffff;
-        }
+        .segmented svg { margin-right: 10px; }
+        .segmented span { vertical-align: middle; }
+        .segmented [aria-pressed="true"] { background: var(--segment); }
 
-        .brand-title {
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: -0.6px;
-        }
-
-        .tag-pill {
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            background: rgba(48, 209, 88, 0.15);
-            color: #30d158;
-            border: 1px solid rgba(48, 209, 88, 0.3);
-            padding: 4px 10px;
-            border-radius: 12px;
-        }
-
-        .header-info {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .header-btn {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-primary);
-            background: rgba(255, 255, 255, 0.07);
-            backdrop-filter: blur(14px);
-            padding: 8px 16px;
-            border-radius: 16px;
-            border: 1.5px solid var(--glass-border);
-            cursor: pointer;
-            outline: none;
-            will-change: transform;
-            transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s ease, border-color 0.2s ease;
-        }
-
-        .header-btn:hover,
-        .header-btn:focus,
-        .header-btn.focused {
-            background: rgba(255, 255, 255, 0.2);
-            border-color: var(--glass-focus-border);
-            transform: scale(1.06);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-        }
+        .divider { width: 2px; height: 34px; margin-left: 36px; background: var(--segment); }
 
         .weather-widget {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 15px;
-            color: var(--text-primary);
-            background: rgba(255, 255, 255, 0.07);
-            backdrop-filter: blur(14px);
-            padding: 7px 16px;
-            border-radius: 16px;
-            border: 1.5px solid var(--glass-border);
-            cursor: pointer;
-            will-change: transform;
-            transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s ease, border-color 0.2s ease;
-        }
-
-        .weather-widget:hover,
-        .weather-widget.focused {
-            background: rgba(255, 255, 255, 0.18);
-            border-color: var(--glass-focus-border);
-            transform: scale(1.05);
-        }
-
-        /* Text size setting: scales the weather widget, clock and weather drawer. */
-        :root.ts-large .weather-widget, :root.ts-large .clock-group, :root.ts-large .drawer-panel { zoom: 1.3; }
-        :root.ts-xlarge .weather-widget, :root.ts-xlarge .clock-group, :root.ts-xlarge .drawer-panel { zoom: 1.6; }
-
-        .modal-version {
-            margin-right: auto;
-            align-self: center;
-            font-size: 13px;
-            color: var(--text-secondary);
-        }
-
-        .weather-sub {
-            font-size: 12px;
-            color: var(--text-secondary);
-        }
-
-        .clock-group {
-            display: flex;
-            align-items: baseline;
-            gap: 14px;
+            margin-left: 34px;
+            padding: 6px 14px;
+            border-radius: 14px;
+            font-size: 32px;
         }
 
         .clock {
-            font-size: 30px;
-            font-weight: 300;
-            letter-spacing: -0.5px;
-            color: #ffffff;
-        }
-
-        .date {
-            font-size: 15px;
-            font-weight: 400;
-            color: var(--text-secondary);
-        }
-
-        /* Top Shelf Hero Details */
-        .hero-shelf {
-            height: 140px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            transition: all 0.3s ease;
-        }
-
-        .hero-tag {
-            font-size: 13px;
+            margin-left: 34px;
+            font-size: 38px;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--accent);
-            margin-bottom: 6px;
         }
+
+        /* Text size setting: scales the temperature, clock and weather drawer. */
+        :root.ts-large .weather-widget, :root.ts-large .clock, :root.ts-large .drawer-panel { zoom: 1.3; }
+        :root.ts-xlarge .weather-widget, :root.ts-xlarge .clock, :root.ts-xlarge .drawer-panel { zoom: 1.6; }
+
+        /* Hero: the app highlighted on the shelf */
+        .hero { height: 268px; margin-top: 60px; }
+
+        .hero-top {
+            display: flex;
+            align-items: center;
+            height: 84px;
+        }
+
+        .hero-icon {
+            position: relative;
+            flex-shrink: 0;
+            width: 80px;
+            height: 80px;
+            margin-right: 28px;
+        }
+
+        .hero-icon[hidden] { display: none; }
 
         .hero-title {
-            font-size: 40px;
+            font-size: 54px;
             font-weight: 700;
-            letter-spacing: -1px;
-            margin-bottom: 6px;
-            line-height: 1.1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .hero-desc {
-            font-size: 16px;
-            font-weight: 400;
+            margin: 8px 0 28px;
+            font-size: 27px;
             color: var(--text-secondary);
-            max-width: 820px;
-            line-height: 1.4;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
+            white-space: nowrap;
             overflow: hidden;
+            text-overflow: ellipsis;
         }
 
-        /* Glass App Shelf */
-        .shelf-wrapper {
-            background: var(--glass-shelf);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid var(--glass-border);
-            border-radius: 28px;
-            padding: 20px 26px;
-            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+        .open-btn {
+            height: 72px;
+            min-width: 226px;
+            margin-left: -4px;
+            padding: 0 40px;
+            border-radius: 16px;
+            border: 4px solid var(--bg); /* keeps the focus ring visible around a same-colored button */
+            background: var(--button);
+            color: var(--button-text);
+            font-size: 30px;
+            font-weight: 600;
         }
 
-        .shelf-top-bar {
+        /* App Shelf */
+        .section-bar {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 14px;
+            height: 52px;
+            margin: 32px 0 20px;
         }
 
-        .shelf-header {
-            font-size: 14px;
+        .section-title {
+            font-size: 38px;
             font-weight: 700;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
         }
 
         .shelf-hint {
-            font-size: 13px;
+            margin-left: auto;
+            font-size: 20px;
             color: var(--text-secondary);
         }
 
-        .shelf-grid {
-            /* Flexbox fallback for engines without CSS Grid (e.g. webOS 3.x /
-               Chromium 38); the display: grid line below overrides it on any
-               engine that understands grid, since it comes later in the cascade. */
-            display: flex;
-            flex-wrap: wrap;
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            gap: 18px;
+        .shelf-edit-actions button {
+            height: 48px;
+            margin-left: 18px;
+            padding: 0 24px;
+            border-radius: 14px;
+            background: var(--surface-strong);
+            font-size: 20px;
         }
+
+        .shelf-edit-actions[hidden], #reorderShelfBtn[hidden] { display: none; }
+
+        .shelf-grid { display: flex; }
 
         .app-tile {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1.5px solid rgba(255, 255, 255, 0.1);
-            border-radius: 22px;
-            aspect-ratio: 1 / 1;
-            height: 195px; /* Chromium 38 (webOS 3.x) has no aspect-ratio */
-            flex: 0 0 calc((100% - 18px * 7) / 8);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 0;
-            cursor: pointer;
-            outline: none;
             position: relative;
-            will-change: transform;
-            transition: transform 0.28s cubic-bezier(0.3, 1.4, 0.5, 1), border-color 0.2s ease, background 0.2s ease;
-            transform: scale(1) translateZ(0);
-            padding: 0;
+            flex: 0 0 calc((100% - 16px * 7) / 8);
+            height: 184px;
+            margin-left: 16px;
+            border-radius: 18px;
+            background: var(--surface);
         }
 
-        .app-tile:hover,
-        .app-tile:focus,
-        .app-tile.focused {
-            transform: scale(1.04) translateY(-4px) translateZ(0);
-            border-color: var(--glass-focus-border);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7), 0 0 25px rgba(255, 255, 255, 0.25);
-            z-index: 20;
-            background: rgba(255, 255, 255, 0.17);
-        }
+        .app-tile:first-child { margin-left: 0; }
+        .app-tile.moving { background: var(--surface-strong); transform: translateY(-10px); }
+        .app-tile[aria-busy="true"] { box-shadow: 0 0 0 3px var(--accent); }
 
         /* <button> cannot be a flex container before Chromium 83, so the icon and the
            label are positioned explicitly: every tile gets the same icon box. */
         .app-icon {
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 46px;
-            width: auto;
-            flex: 1;
-            min-height: 0;
-            border-radius: 20px 20px 0 0;
+            top: 28px;
+            left: 24px;
+            right: 24px;
+            bottom: 74px;
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
         }
 
-        .app-icon svg { width: 75%; height: 75%; }
+        .hero-icon .app-icon { top: 0; left: 0; right: 0; bottom: 0; }
+
         /* Explicit top/left: Chromium 38 (webOS 3.x) places absolutely positioned
            children of a flex container off-box when no offsets are given. */
-        .app-icon img {
+        .app-icon img, .app-icon .tile-brand-svg {
             position: absolute;
             top: 0;
             left: 0;
@@ -422,495 +266,277 @@
             height: 100%;
             object-fit: contain;
         }
-        .app-icon img.tile-brand-logo { top: 12%; left: 12%; width: 76%; height: 76%; }
-        .app-icon .tile-brand-svg { position: absolute; top: 20%; left: 12%; width: 76%; height: 60%; display: block; }
-        .app-icon .tile-brand-svg [class^="cls-"] { fill: #ffffff !important; }
-        .app-icon .tile-brand-svg svg { width: 100%; height: 100%; display: block; }
+
+        .app-icon svg { width: 100%; height: 100%; display: block; }
+        .app-icon .tile-brand-svg [class^="cls-"] { fill: currentColor !important; }
+
         .app-art-fallback {
-            font-size: 25px;
-            font-weight: 800;
-            color: #fff;
-            text-align: center;
-            padding: 12px;
-            overflow-wrap: break-word;
             max-width: 100%;
+            font-size: 26px;
+            font-weight: 700;
+            text-align: center;
+            overflow: hidden;
         }
+
+        .hero-icon .app-art-fallback { display: none; }
+
         .app-label {
             position: absolute;
             left: 0;
             right: 0;
-            bottom: 0;
-            height: 46px;
-            line-height: 46px;
-            width: auto;
-            padding: 0 8px;
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--text-primary);
+            bottom: 24px;
+            padding: 0 10px;
+            font-size: 23px;
+            line-height: 32px;
             text-align: center;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .hdmi-options {
-            /* Flexbox fallback for engines without CSS Grid; display: grid
-               below overrides it on any engine that understands grid. */
-            display: flex;
-            flex-wrap: wrap;
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-        }
 
-        .hdmi-options .app-toggle-item {
-            flex: 0 0 calc((100% - 12px) / 2);
-        }
-
-        /* Trending Picks Row */
-        .picks-section {
-            margin-top: 6px;
-        }
-
-        .picks-top-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-
-        .picks-header {
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
+        /* Crypto market */
+        .crypto-status {
+            margin-left: 28px;
+            font-size: 23px;
             color: var(--text-secondary);
         }
 
-        .picks-source-badge {
-            font-size: 12px;
-            color: var(--text-secondary);
+        .crypto-status::before {
+            content: '';
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            margin-right: 11px;
+            border-radius: 50%;
+            background: var(--up);
         }
 
-        .picks-tabs {
-            display: flex;
-            gap: 8px;
-        }
+        .live-on { color: var(--up); }
+        .live-off { display: none; }
+        .stale .crypto-status::before { background: var(--text-secondary); }
+        .stale .live-on { display: none; }
+        .stale .live-off { display: inline; }
+        .stale .coins { opacity: 0.45; }
 
-        .picks-tab {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1.5px solid var(--glass-border);
-            color: var(--text-secondary);
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            padding: 6px 16px;
-            border-radius: 12px;
-            cursor: pointer;
-            outline: none;
-            will-change: transform;
-            transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1), border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-        }
+        .coins { display: flex; }
 
-        .picks-tab.active {
-            color: var(--text-primary);
-            background: rgba(10, 132, 255, 0.22);
-            border-color: #0a84ff;
-        }
-
-        .picks-tab:hover,
-        .picks-tab:focus,
-        .picks-tab.focused {
-            border-color: var(--glass-focus-border);
-            transform: scale(1.06);
-        }
-
-        .picks-grid {
-            /* Flexbox fallback for engines without CSS Grid; display: grid
-               below overrides it on any engine that understands grid. */
-            display: flex;
-            flex-wrap: wrap;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-        }
-
-        .pick-card {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1.5px solid var(--glass-border);
-            border-radius: 18px;
-            height: 128px;
-            flex: 0 0 calc((100% - 20px * 3) / 4);
-            display: flex;
-            overflow: hidden;
-            cursor: pointer;
-            outline: none;
-            will-change: transform;
-            transition: transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1), border-color 0.2s ease, background 0.2s ease;
-            transform: translateZ(0);
+        .coin {
             position: relative;
-        }
-
-        .pick-card:hover,
-        .pick-card:focus,
-        .pick-card.focused {
-            transform: scale(1.04) translateY(-4px) translateZ(0);
-            border-color: var(--glass-focus-border);
-            box-shadow: 0 15px 35px rgba(0,0,0,0.6), 0 0 20px rgba(255,255,255,0.2);
-            background: rgba(255, 255, 255, 0.14);
-        }
-
-        .pick-poster {
-            width: 92px;
-            height: 100%;
-            background-size: cover;
-            background-position: center;
-            flex-shrink: 0;
-            background-color: #1a2030;
-        }
-
-        .pick-meta {
-            padding: 12px 16px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 4px;
-            overflow: hidden;
-        }
-
-        .pick-badge {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--accent);
-        }
-
-        .pick-title {
-            font-size: 16px;
-            font-weight: 600;
-            letter-spacing: -0.3px;
+            flex: 1 1 0%;
+            height: 176px;
+            margin-left: 20px;
+            padding: 18px 26px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--surface);
             white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
-        .pick-service {
-            font-size: 12px;
+        .coin:first-child { margin-left: 0; }
+
+        .coin-head {
+            display: flex;
+            align-items: center;
+            height: 46px;
+            font-size: 20px;
             color: var(--text-secondary);
+        }
+
+        .coin-head svg { width: 46px; height: 46px; margin-right: 20px; }
+        .coin-head b { margin-right: 20px; font-size: 27px; color: var(--text-primary); }
+        .coin-price { margin-top: 10px; font-size: 36px; line-height: 44px; font-weight: 700; }
+        .coin-change { font-size: 22px; line-height: 34px; color: var(--text-secondary); }
+        .coin-change b, .coin-spark { color: var(--up); font-weight: 400; }
+        .down .coin-change b, .down .coin-spark { color: var(--down); }
+
+        .coin-spark {
+            position: absolute;
+            right: 24px;
+            bottom: 34px;
+            width: 120px;
+            height: 40px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linejoin: round;
+            stroke-linecap: round;
         }
 
         /* Modal Overlay (Settings & Customize Shelf) */
-        .modal-backdrop {
+        .modal-backdrop, .drawer-backdrop {
             position: fixed;
             top: 0;
             left: 0;
             width: 100vw;
             height: 100vh;
-            background: rgba(4, 6, 12, 0.82);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            background: rgba(0, 0, 0, 0.7);
             z-index: 500;
             display: none;
+        }
+
+        .modal-backdrop {
             align-items: center;
             justify-content: center;
             padding: 40px;
         }
 
-        .modal-backdrop.active {
-            display: flex;
-        }
+        .modal-backdrop.active, .drawer-backdrop.active { display: flex; }
 
         .modal-box {
-            width: 960px;
-            max-height: 86vh;
-            background: rgba(22, 27, 40, 0.92);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 28px;
+            width: 1120px;
+            max-height: 90vh;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
             padding: 32px 38px;
-            display: flex;
-            flex-direction: column;
-            gap: 22px;
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
             overflow-y: auto;
         }
+
+        .modal-box > * + *, .drawer-panel > * + * { margin-top: 24px; }
 
         .modal-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            border-bottom: 1px solid var(--border);
             padding-bottom: 16px;
+            font-size: 15px;
+            color: var(--text-secondary);
         }
 
         .modal-title {
-            font-size: 26px;
+            font-size: 28px;
             font-weight: 700;
+            color: var(--text-primary);
         }
 
         .modal-section-title {
-            font-size: 14px;
+            font-size: 18px;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            color: var(--accent);
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
 
-        .app-selector-grid {
-            /* Flexbox fallback for engines without CSS Grid; display: grid
-               below overrides it on any engine that understands grid. */
+        .modal-hint { margin-bottom: 12px; font-size: 16px; color: var(--text-secondary); }
+
+        .app-selector-grid, .hdmi-options, .settings-row {
+            /* Flexbox fallback for engines without CSS Grid (webOS 3.x / Chromium 38);
+               display: grid below overrides it on any engine that understands grid. */
             display: flex;
             flex-wrap: wrap;
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            max-height: 240px;
-            overflow-y: auto;
-            padding: 4px;
+            grid-gap: 12px;
         }
 
-        .app-selector-grid .app-toggle-item {
-            flex: 0 0 calc((100% - 12px * 3) / 4);
-        }
+        .settings-row { grid-template-columns: repeat(3, 1fr); grid-gap: 16px; }
+        .app-selector-grid { max-height: 250px; overflow-y: auto; padding: 4px; }
+        .app-selector-grid .app-toggle-item, .hdmi-options .app-toggle-item { flex: 0 0 calc((100% - 12px * 3) / 4); }
+        .settings-row .field-group { flex: 0 0 calc((100% - 16px * 2) / 3); }
 
         .app-toggle-item {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1.5px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
+            background: var(--surface-strong);
+            border: 2px solid transparent;
+            border-radius: 12px;
             padding: 10px 14px;
             cursor: pointer;
-            color: var(--text-primary);
-            font-size: 14px;
-            font-weight: 500;
-            transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+            font-size: 16px;
         }
 
-        .app-toggle-item.selected {
-            background: rgba(10, 132, 255, 0.22);
-            border-color: #0a84ff;
-        }
-
-        .app-toggle-item:hover,
-        .app-toggle-item.focused {
-            transform: scale(1.03);
-            border-color: #ffffff;
-            background: rgba(255, 255, 255, 0.16);
-        }
-
-        .shelf-edit-actions { display: flex; align-items: center; gap: 10px; }
-        .shelf-edit-actions[hidden], #reorderShelfBtn[hidden] { display: none; }
-        .shelf-edit-actions button, #reorderShelfBtn { padding: 7px 14px; font-size: 14px; }
-        .app-tile.moving { outline: 3px solid #fff; transform: translateY(-8px); }
-
-        .app-tile[aria-busy="true"] { border-color: var(--accent); }
-
-        .settings-row {
-            /* Flexbox fallback for engines without CSS Grid; display: grid
-               below overrides it on any engine that understands grid. */
-            display: flex;
-            flex-wrap: wrap;
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-        }
-
-        .field-group {
-            flex: 0 0 calc((100% - 16px * 2) / 3);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
+        .app-toggle-item.selected { border-color: var(--accent); }
 
         .field-group label {
-            font-size: 13px;
+            display: block;
+            margin-bottom: 6px;
+            font-size: 15px;
             color: var(--text-secondary);
         }
 
         .field-input {
-            background: rgba(0, 0, 0, 0.35);
-            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            width: 100%;
+            background: var(--bg);
+            border: 2px solid var(--border);
             border-radius: 12px;
             padding: 10px 14px;
-            color: #ffffff;
-            font-size: 14px;
+            color: var(--text-primary);
+            font-size: 16px;
             outline: none;
-        }
-
-        .field-input:focus,
-        .field-input.focused {
-            border-color: var(--accent);
-            background: rgba(0, 0, 0, 0.55);
         }
 
         .modal-actions {
             display: flex;
             justify-content: flex-end;
-            gap: 14px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            align-items: center;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
         }
 
-        .btn-primary {
-            background: var(--accent);
-            color: #ffffff;
-            border: 2px solid transparent;
-            padding: 10px 24px;
+        .modal-actions button {
+            margin-left: 14px;
+            padding: 11px 24px;
+            border: 3px solid var(--surface); /* keeps the focus ring visible around a same-colored button */
             border-radius: 14px;
-            font-size: 15px;
+            font-size: 17px;
             font-weight: 600;
-            cursor: pointer;
         }
 
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.1);
-            color: #ffffff;
-            border: 2px solid transparent;
-            padding: 10px 20px;
-            border-radius: 14px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .btn-primary:hover, .btn-primary.focused,
-        .btn-secondary:hover, .btn-secondary.focused {
-            border-color: #ffffff;
-            transform: scale(1.05);
-        }
+        .modal-version { margin-right: auto; font-size: 14px; color: var(--text-secondary); }
+        .btn-primary { background: var(--button); color: var(--button-text); }
+        .btn-secondary { background: var(--surface-strong); }
 
         /* Toast Popup */
         .toast-msg {
             position: fixed;
-            top: 24px;
-            right: 36px;
-            background: rgba(20, 24, 35, 0.92);
-            backdrop-filter: blur(25px);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            padding: 12px 20px;
+            top: 112px;
+            right: 56px;
+            background: var(--surface-strong);
+            border: 1px solid var(--border);
+            padding: 16px 24px;
             border-radius: 14px;
-            font-size: 14px;
-            font-weight: 600;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            font-size: 20px;
             display: none;
             z-index: 1000;
         }
 
         /* Weather & Sun Drawer */
-        .drawer-backdrop {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: rgba(4, 6, 12, 0.55);
-            z-index: 500;
-            display: none;
-            justify-content: flex-end;
-        }
-
-        .drawer-backdrop.active {
-            display: flex;
-        }
+        .drawer-backdrop { justify-content: flex-end; }
 
         .drawer-panel {
-            width: 460px;
+            width: 480px;
             max-width: 90vw;
             height: 100%;
-            background: rgba(18, 22, 34, 0.96);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border-left: 1px solid rgba(255, 255, 255, 0.14);
+            background: var(--surface);
+            border-left: 1px solid var(--border);
             padding: 32px 30px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6);
-            transform: translateX(100%);
-            transition: transform 0.32s cubic-bezier(0.3, 1.1, 0.4, 1);
             overflow-y: auto;
         }
 
-        .drawer-backdrop.active .drawer-panel {
-            transform: translateX(0);
-        }
-
-        .drawer-current {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .drawer-current-icon {
-            font-size: 48px;
-        }
-
-        .drawer-current-temp {
-            font-size: 32px;
-            font-weight: 700;
-        }
-
-        .drawer-current-sub {
-            font-size: 14px;
-            color: var(--text-secondary);
-        }
-
-        .drawer-hourly {
-            display: flex;
-            gap: 10px;
-            overflow-x: auto;
-            padding: 4px 2px;
-        }
+        .drawer-current { display: flex; align-items: center; }
+        .drawer-current-icon { margin-right: 18px; font-size: 48px; }
+        .drawer-current-temp { font-size: 32px; font-weight: 700; }
+        .drawer-current-sub { font-size: 16px; color: var(--text-secondary); }
+        .drawer-hourly { display: flex; }
 
         .drawer-hour-chip {
-            background: rgba(255, 255, 255, 0.06);
-            border: 1.5px solid var(--glass-border);
-            border-radius: 14px;
-            padding: 10px 8px;
+            flex: 1 1 0%;
+            margin-left: 8px;
+            padding: 10px 4px;
+            border-radius: 12px;
+            background: var(--surface-strong);
             text-align: center;
-            min-width: 58px;
-            flex-shrink: 0;
         }
 
-        .drawer-hour-time {
-            font-size: 12px;
-            color: var(--text-secondary);
-        }
-
-        .drawer-hour-icon {
-            font-size: 20px;
-            margin: 4px 0;
-        }
-
-        .drawer-hour-temp {
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        .drawer-sun-row {
-            display: flex;
-            gap: 24px;
-        }
-
-        .drawer-sun-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 24px;
-        }
-
-        .drawer-sun-label {
-            font-size: 12px;
-            color: var(--text-secondary);
-        }
-
-        .drawer-sun-value {
-            font-size: 17px;
-            font-weight: 600;
-        }
+        .drawer-hour-chip:first-child { margin-left: 0; }
+        .drawer-hour-time { font-size: 14px; color: var(--text-secondary); }
+        .drawer-hour-icon { font-size: 20px; margin: 4px 0; }
+        .drawer-hour-temp { font-size: 16px; font-weight: 600; }
+        .drawer-sun-row { display: flex; }
+        .drawer-sun-item { display: flex; align-items: center; margin-right: 36px; font-size: 26px; }
+        .drawer-sun-item > span { margin-right: 12px; }
+        .drawer-sun-label { font-size: 14px; color: var(--text-secondary); }
+        .drawer-sun-value { font-size: 19px; font-weight: 600; }
 
         /* OLED-Safe Idle Screensaver */
         .screensaver {
@@ -983,7 +609,7 @@
             }
             function activeTheme() {
                 var cls = (document.body ? document.body.className : '') + ' ' + document.documentElement.className;
-                var m = cls.match(/theme-(?!ready)([\w-]+)/);
+                var m = cls.match(/theme-([\w-]+)/);
                 return m ? m[1] : null;
             }
             function apply() {
@@ -1009,81 +635,98 @@
         })();
     </script>
     <script>
-        (function() {
-            try {
-                var t = localStorage.getItem('fmtv_theme');
-                if (t === 'oled') document.documentElement.classList.add('theme-oled');
-                else if (t === 'day') document.documentElement.classList.add('theme-day');
-                var p = localStorage.getItem('fmtv_perf_mode');
-                if (p === 'high') document.documentElement.classList.add('perf-mode');
-            } catch (e) {}
-        })();
+        // Theme: 'light', 'dark' or 'auto' (light while the sun is up). Applied here, before
+        // the first paint, so the screen never flashes the wrong one.
+        var LEGACY_THEMES = { day: 'light', night: 'dark', oled: 'dark' };
+        function savedTheme() {
+            var saved = null;
+            try { saved = localStorage.getItem('fmtv_theme'); } catch (e) {}
+            saved = LEGACY_THEMES[saved] || saved;
+            return saved === 'light' || saved === 'dark' ? saved : 'auto';
+        }
+        function isNightByClock() { // until (or without) the weather's real sunrise and sunset
+            var hour = new Date().getHours();
+            return hour < 6 || hour >= 18;
+        }
+        function setLightTheme(theme, isNight) {
+            var light = theme === 'light' || (theme === 'auto' && !isNight);
+            document.documentElement.classList[light ? 'add' : 'remove']('theme-light');
+        }
+        setLightTheme(savedTheme(), isNightByClock());
     </script>
 </head>
 <body>
-    <div class="ambient-glow" id="ambientGlow"></div>
     <div class="toast-msg" id="toastMsg" role="status" aria-live="polite">Launching...</div>
 
     <div class="container">
-        <!-- Header -->
         <header>
-            <div class="brand-group">
-                <div class="brand-logo">
-                    <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
-                </div>
-                <div class="brand-title">Free My TV</div>
-                <div class="tag-pill" id="themeBadge">60 FPS • Onboard</div>
+            <button class="icon-btn nav-item" id="reorderShelfBtn" aria-label="Reorder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>
+            <button class="icon-btn nav-item" id="customizeBtn" aria-label="Customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+            <div class="segmented" id="themeSwitch" role="group" aria-label="Theme">
+                <button class="nav-item" data-theme="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span>Light</span></button>
+                <button class="nav-item" data-theme="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><span>Dark</span></button>
+                <button class="nav-item" data-theme="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 16L12 8l3.5 8M9.8 13.5h4.4"/></svg><span>Auto</span></button>
             </div>
-            <div class="header-info">
-                <button class="header-btn nav-item" id="customizeBtn" data-tag="Personalize" data-title="Customize Shelf & Settings" data-desc="Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.">
-                    <span>⚙️ Customize</span>
-                </button>
-                <div class="weather-widget nav-item" id="weatherWidget" data-tag="Live Forecast" data-title="Local Weather & Sunset" data-desc="Live temperature and sky conditions powered by Open-Meteo.">
-                    <span id="weatherIcon">☀️</span>
-                    <div>
-                        <div id="weatherText">Loading...</div>
-                        <div class="weather-sub" id="weatherSub">Auto-detecting</div>
-                    </div>
-                </div>
-                <div class="clock-group">
-                    <div class="date" id="dateText">Mon, Oct 19</div>
-                    <div class="clock" id="clockText">20:30</div>
-                </div>
-            </div>
+            <div class="divider"></div>
+            <button class="weather-widget nav-item" id="weatherWidget">--°C</button>
+            <div class="clock" id="clockText">20:30</div>
         </header>
 
-        <!-- Top Shelf (Hero Preview) -->
-        <div class="hero-shelf">
-            <div class="hero-tag" id="heroTag">App Launcher</div>
-            <div class="hero-title" id="heroTitle">Clean & Ad-Free Home</div>
-            <div class="hero-desc" id="heroDesc">Navigate smoothly with Magic Remote D-Pad or pointer. Launch apps in 100ms with zero ads.</div>
+        <!-- Hero: the app highlighted on the shelf -->
+        <div class="hero">
+            <div class="hero-top">
+                <div class="hero-icon" id="heroIcon"></div>
+                <div class="hero-title" id="heroTitle"></div>
+            </div>
+            <div class="hero-desc" id="heroDesc"></div>
+            <button class="open-btn nav-item" id="openBtn">Open</button>
         </div>
 
-        <!-- Glass Shelf: Apps -->
+        <!-- App Shelf -->
         <div class="shelf-wrapper">
-            <div class="shelf-top-bar">
-                <div class="shelf-header">Favorite Apps</div>
-                <div class="shelf-hint" id="shelfCountHint" aria-live="polite">Instant Native Launch</div>
-                <button class="header-btn nav-item" id="reorderShelfBtn" data-title="Reorder tiles" data-desc="Rearrange your apps right here on the shelf.">Reorder</button>
+            <div class="section-bar">
+                <div class="section-title">Favorite apps</div>
+                <div class="shelf-hint" id="shelfHint" aria-live="polite"></div>
                 <div class="shelf-edit-actions" id="shelfEditActions" hidden>
-                    <button class="header-btn nav-item" id="saveShelfOrder" data-title="Save tile order">Done</button>
-                    <button class="header-btn nav-item" id="cancelShelfOrder" data-title="Cancel reordering">Cancel</button>
+                    <button class="nav-item" id="saveShelfOrder">Done</button>
+                    <button class="nav-item" id="cancelShelfOrder">Cancel</button>
                 </div>
             </div>
             <div class="shelf-grid" id="appsGrid"></div>
         </div>
 
-        <!-- Trending Picks Row -->
-        <div class="picks-section">
-            <div class="picks-top-bar">
-                <div class="picks-header">Trending This Week</div>
-                <div class="picks-tabs">
-                    <button class="picks-tab nav-item active" id="tabMovies" data-tag="Trending" data-title="Movies" data-desc="Switch the row below to this week's trending movies.">Movies</button>
-                    <button class="picks-tab nav-item" id="tabShows" data-tag="Trending" data-title="Shows" data-desc="Switch the row below to this week's trending TV shows.">Shows</button>
-                </div>
-                <div class="picks-source-badge" id="picksSourceBadge">Live Feed</div>
+        <!-- Crypto market -->
+        <div class="stale" id="cryptoMarket">
+            <div class="section-bar">
+                <div class="section-title">Crypto market</div>
+                <div class="crypto-status"><span class="live-on">Live</span><span class="live-off">Offline</span> &nbsp;|&nbsp; Binance</div>
             </div>
-            <div class="picks-grid" id="picksGrid"></div>
+            <div class="coins">
+                <div class="coin" data-symbol="BTCUSDT">
+                    <div class="coin-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path fill="#f7931a" d="M23.638 14.904c-1.602 6.43-8.113 10.34-14.542 8.736C2.67 22.05-1.244 15.525.362 9.105 1.962 2.67 8.475-1.243 14.9.358c6.43 1.605 10.342 8.115 8.738 14.548v-.002zm-6.35-4.613c.24-1.59-.974-2.45-2.64-3.03l.54-2.153-1.315-.33-.525 2.107c-.345-.087-.705-.167-1.064-.25l.526-2.127-1.32-.33-.54 2.165c-.285-.067-.565-.132-.84-.2l-1.815-.45-.35 1.407s.975.225.955.236c.535.136.63.486.615.766l-1.477 5.92c-.075.166-.24.406-.614.314.015.02-.96-.24-.96-.24l-.66 1.51 1.71.426.93.242-.54 2.19 1.32.327.54-2.17c.36.1.705.19 1.05.273l-.51 2.154 1.32.33.545-2.19c2.24.427 3.93.257 4.64-1.774.57-1.637-.03-2.58-1.217-3.196.854-.193 1.5-.76 1.68-1.93h.01zm-3.01 4.22c-.404 1.64-3.157.75-4.05.53l.72-2.9c.896.23 3.757.67 3.33 2.37zm.41-4.24c-.37 1.49-2.662.735-3.405.55l.654-2.64c.744.18 3.137.524 2.75 2.084v.006z"/></svg><b>BTC</b> <span>Bitcoin</span></div>
+                    <div class="coin-price">--</div>
+                    <div class="coin-change"><b>--</b> (24h)</div>
+                    <svg class="coin-spark" viewBox="0 0 120 40" aria-hidden="true"><polyline/></svg>
+                </div>
+                <div class="coin" data-symbol="SOLUSDT">
+                    <div class="coin-head"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="solGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#solGradient)" d="m23.8764 18.0313-3.962 4.1393a.9201.9201 0 0 1-.306.2106.9407.9407 0 0 1-.367.0742H.4599a.4689.4689 0 0 1-.2522-.0733.4513.4513 0 0 1-.1696-.1962.4375.4375 0 0 1-.0314-.2545.4438.4438 0 0 1 .117-.2298l3.9649-4.1393a.92.92 0 0 1 .3052-.2102.9407.9407 0 0 1 .3658-.0746H23.54a.4692.4692 0 0 1 .2523.0734.4531.4531 0 0 1 .1697.196.438.438 0 0 1 .0313.2547.4442.4442 0 0 1-.1169.2297zm-3.962-8.3355a.9202.9202 0 0 0-.306-.2106.941.941 0 0 0-.367-.0742H.4599a.4687.4687 0 0 0-.2522.0734.4513.4513 0 0 0-.1696.1961.4376.4376 0 0 0-.0314.2546.444.444 0 0 0 .117.2297l3.9649 4.1394a.9204.9204 0 0 0 .3052.2102c.1154.049.24.0744.3658.0746H23.54a.469.469 0 0 0 .2523-.0734.453.453 0 0 0 .1697-.1961.4382.4382 0 0 0 .0313-.2546.4444.4444 0 0 0-.1169-.2297zM.46 6.7225h18.7815a.9411.9411 0 0 0 .367-.0742.9202.9202 0 0 0 .306-.2106l3.962-4.1394a.4442.4442 0 0 0 .117-.2297.4378.4378 0 0 0-.0314-.2546.453.453 0 0 0-.1697-.196.469.469 0 0 0-.2523-.0734H4.7596a.941.941 0 0 0-.3658.0745.9203.9203 0 0 0-.3052.2102L.1246 5.9687a.4438.4438 0 0 0-.1169.2295.4375.4375 0 0 0 .0312.2544.4512.4512 0 0 0 .1692.196.4689.4689 0 0 0 .2518.0739z"/></svg><b>SOL</b> <span>Solana</span></div>
+                    <div class="coin-price">--</div>
+                    <div class="coin-change"><b>--</b> (24h)</div>
+                    <svg class="coin-spark" viewBox="0 0 120 40" aria-hidden="true"><polyline/></svg>
+                </div>
+                <div class="coin" data-symbol="ETHUSDT">
+                    <div class="coin-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8c93a8" d="M11.944 17.97L4.58 13.62 11.943 24l7.37-10.38-7.372 4.35h.003zM12.056 0L4.69 12.223l7.365 4.354 7.365-4.35L12.056 0z"/></svg><b>ETH</b> <span>Ethereum</span></div>
+                    <div class="coin-price">--</div>
+                    <div class="coin-change"><b>--</b> (24h)</div>
+                    <svg class="coin-spark" viewBox="0 0 120 40" aria-hidden="true"><polyline/></svg>
+                </div>
+                <div class="coin" data-symbol="BNBUSDT">
+                    <div class="coin-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0b90b" d="M16.624 13.9202l2.7175 2.7154-7.353 7.353-7.353-7.352 2.7175-2.7164 4.6355 4.6595 4.6356-4.6595zm4.6366-4.6366L24 12l-2.7154 2.7164L18.5682 12l2.6924-2.7164zm-9.272.001l2.7163 2.6914-2.7164 2.7174v-.001L9.2721 12l2.7164-2.7154zm-9.2722-.001L5.4088 12l-2.6914 2.6924L0 12l2.7164-2.7164zM11.9885.0115l7.353 7.329-2.7174 2.7154-4.6356-4.6356-4.6355 4.6595-2.7174-2.7154 7.353-7.353z"/></svg><b>BNB</b> <span>BNB</span></div>
+                    <div class="coin-price">--</div>
+                    <div class="coin-change"><b>--</b> (24h)</div>
+                    <svg class="coin-spark" viewBox="0 0 120 40" aria-hidden="true"><polyline/></svg>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1092,7 +735,7 @@
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">Customize Free My TV</div>
-                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+                <div>Press BACK or ESC to close</div>
             </div>
 
             <div>
@@ -1103,7 +746,7 @@
 
             <div>
                 <div class="modal-section-title">2. HDMI Devices</div>
-                <p style="color: var(--text-secondary); margin: 0 0 12px;">Press a port to cycle its device. Save &amp; Apply to keep your choices.</p>
+                <p class="modal-hint">Press a port to cycle its device. Save &amp; Apply to keep your choices.</p>
                 <div class="hdmi-options" id="hdmiOptions"></div>
             </div>
 
@@ -1112,31 +755,13 @@
                 <div class="settings-row">
                     <div class="field-group">
                         <label>City Name (or leave Auto)</label>
-                        <input type="text" class="field-input modal-nav" id="cfgCity" placeholder="e.g. Sao Paulo, Lisbon, NYC">
-                    </div>
-                    <div class="field-group">
-                        <label>Theme Mode</label>
-                        <select class="field-input modal-nav" id="cfgTheme">
-                            <option value="auto">Auto (Follows Sunset)</option>
-                            <option value="night">Deep Midnight (Default)</option>
-                            <option value="oled">Pure OLED Black</option>
-                            <option value="day">Daylight Blue</option>
-                        </select>
+                        <input type="text" class="field-input modal-nav" id="cfgCity" placeholder="Aparecida de Goiânia">
                     </div>
                     <div class="field-group">
                         <label>Clock Format</label>
                         <select class="field-input modal-nav" id="cfgClockFormat">
                             <option value="24h">24-Hour (20:30)</option>
                             <option value="12h">12-Hour (8:30 PM)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="settings-row" style="margin-top: 14px;">
-                    <div class="field-group">
-                        <label>Performance Mode</label>
-                        <select class="field-input modal-nav" id="cfgPerfMode">
-                            <option value="standard">Standard (Glass & Glow)</option>
-                            <option value="high">High Performance (60 FPS Boost)</option>
                         </select>
                     </div>
                     <div class="field-group">
@@ -1165,10 +790,6 @@
                             <option value="on">On</option>
                         </select>
                     </div>
-                    <div class="field-group" style="grid-column: span 2;">
-                        <label>TMDB API Key (Optional)</label>
-                        <input type="text" class="field-input modal-nav" id="cfgTmdbKey" placeholder="Optional for TMDB Trending">
-                    </div>
                 </div>
             </div>
 
@@ -1186,7 +807,7 @@
         <div class="drawer-panel">
             <div class="modal-header">
                 <div class="modal-title">Weather & Sun</div>
-                <div style="font-size: 13px; color: var(--text-secondary);">Press BACK or ESC to close</div>
+                <div>Press BACK or ESC to close</div>
             </div>
 
             <div class="drawer-current">
@@ -1235,7 +856,7 @@
 
     <script>
         // fetch() needs Chromium 42+; webOS 3.x ships Chromium 38. Minimal XMLHttpRequest-based
-        // replacement (GET/POST, headers, text(), json()) so weather and trending titles work there.
+        // replacement (GET/POST, headers, text(), json()) so weather and crypto prices work there.
         if (typeof window.fetch !== 'function' && typeof Promise === 'function') {
             window.fetch = function(url, options) {
                 return new Promise(function(resolve, reject) {
@@ -1267,31 +888,31 @@
 
         // --- Default Catalog of Apps ---
         var DEFAULT_CATALOG = [
-            { id: 'youtube.leanback.v4', title: 'YouTube', tag: 'Streaming', desc: 'Watch 4K videos, live streams, music, and coding radio.', color: '#ff0000', badge: 'YT', bg: 'linear-gradient(135deg, #ff0000, #b00000)' },
-            { id: 'netflix', title: 'Netflix', tag: 'Movies & Series', desc: 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.', color: '#e50914', badge: 'N', bg: 'linear-gradient(135deg, #1f1f1f, #080808)' },
-            { id: 'cdp-30', title: 'Plex', tag: 'Personal Media', desc: 'Stream your personal home cinema, movies, and music library.', color: '#e5a00d', badge: '>', bg: 'linear-gradient(135deg, #e5a00d, #9e6d00)' },
-            { id: 'com.crunchyroll.webapp', title: 'Crunchyroll', tag: 'Anime', desc: 'Stream the world\'s largest anime library and simulcasts.', color: '#f47521', badge: 'CR', bg: 'linear-gradient(135deg, #f47521, #c4570d)' },
-            { id: 'globoplaywebos', title: 'Globoplay', tag: 'Brazil Streaming', desc: 'Original series, live channels, sports, and cinema.', color: '#fb003f', badge: 'globo', bg: 'linear-gradient(135deg, #fb003f, #aa002a)' },
-            { id: 'com.webos.app.hdmi1', title: 'HDMI 1', tag: 'External Input', desc: 'Switch directly to HDMI 1 (PC / Gaming Console).', color: '#0a84ff', badge: 'HDMI 1', bg: 'linear-gradient(135deg, #0a84ff, #004ec4)' },
-            { id: 'com.webos.app.hdmi2', title: 'HDMI 2', tag: 'External Input', desc: 'Switch directly to HDMI 2 input.', color: '#00c7be', badge: 'HDMI 2', bg: 'linear-gradient(135deg, #00c7be, #007a74)' },
-            { id: 'com.webos.app.hdmi3', title: 'HDMI 3', tag: 'External Input', desc: 'Switch directly to HDMI 3 input.', color: '#0a84ff', badge: 'HDMI 3', bg: 'linear-gradient(135deg, #0a84ff, #004ec4)' },
-            { id: 'com.webos.app.hdmi4', title: 'HDMI 4', tag: 'External Input', desc: 'Switch directly to HDMI 4 input.', color: '#0a84ff', badge: 'HDMI 4', bg: 'linear-gradient(135deg, #0a84ff, #004ec4)' },
-            { id: 'com.webos.app.browser', title: 'Browser', tag: 'Internet', desc: 'Full-screen web browsing on your LG Smart TV.', color: '#5856d6', badge: 'WEB', bg: 'linear-gradient(135deg, #5856d6, #3634a3)' },
-            { id: 'org.webosbrew.hbchannel', title: 'Homebrew', tag: 'System', desc: 'Homebrew Channel app store, YouTube AdFree, and system tweaks.', color: '#cf0652', badge: 'HB', bg: 'linear-gradient(135deg, #cf0652, #8b0034)' },
-            { id: 'com.webos.app.mediadiscovery', title: 'Media Player', tag: 'Local Media', desc: 'Play photos, videos, and music from USB or DLNA servers.', color: '#7e56b1', badge: 'USB', bg: 'linear-gradient(135deg, #7e56b1, #4f3278)' },
-            { id: 'amazon', title: 'Prime Video', tag: 'Movies & Shows', desc: 'Watch Amazon Originals, popular movies, and live sports.', color: '#00a8e1', badge: 'prime', bg: 'linear-gradient(135deg, #00a8e1, #00628a)' },
-            { id: 'com.disney.disneyplus-prod', title: 'Disney+', tag: 'Streaming', desc: 'Disney, Pixar, Marvel, Star Wars, and National Geographic.', color: '#113ccf', badge: 'D+', bg: 'linear-gradient(135deg, #113ccf, #071961)' },
-            { id: 'spotify-beehive', title: 'Spotify', tag: 'Music', desc: 'Listen to millions of songs, albums, and podcasts on your TV.', color: '#1db954', badge: 'SP', bg: 'linear-gradient(135deg, #1db954, #0f7833)' }
+            { id: 'youtube.leanback.v4', title: 'YouTube', desc: 'Watch 4K videos, live streams, music, and coding radio.', color: '#ff0000' },
+            { id: 'netflix', title: 'Netflix', desc: 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.', color: '#e50914' },
+            { id: 'cdp-30', title: 'Plex', desc: 'Stream your personal home cinema, movies, and music library.', color: '#e5a00d' },
+            { id: 'com.crunchyroll.webapp', title: 'Crunchyroll', desc: 'Stream the world\'s largest anime library and simulcasts.', color: '#f47521' },
+            { id: 'globoplaywebos', title: 'Globoplay', desc: 'Original series, live channels, sports, and cinema.', color: '#fb003f' },
+            { id: 'com.webos.app.hdmi1', title: 'HDMI 1', desc: 'Switch directly to HDMI 1 (PC / Gaming Console).' },
+            { id: 'com.webos.app.hdmi2', title: 'HDMI 2', desc: 'Switch directly to HDMI 2 input.' },
+            { id: 'com.webos.app.hdmi3', title: 'HDMI 3', desc: 'Switch directly to HDMI 3 input.' },
+            { id: 'com.webos.app.hdmi4', title: 'HDMI 4', desc: 'Switch directly to HDMI 4 input.' },
+            { id: 'com.webos.app.browser', title: 'Browser', desc: 'Full-screen web browsing on your LG Smart TV.', shape: 'globe' },
+            { id: 'org.webosbrew.hbchannel', title: 'Homebrew', desc: 'Homebrew Channel app store, YouTube AdFree, and system tweaks.', shape: 'cube' },
+            { id: 'com.webos.app.mediadiscovery', title: 'Media Player', desc: 'Play photos, videos, and music from USB or DLNA servers.' },
+            { id: 'amazon', title: 'Prime Video', desc: 'Watch Amazon Originals, popular movies, and live sports.', color: '#00a8e1' },
+            { id: 'com.disney.disneyplus-prod', title: 'Disney+', desc: 'Disney, Pixar, Marvel, Star Wars, and National Geographic.' },
+            { id: 'spotify-beehive', title: 'Spotify', desc: 'Listen to millions of songs, albums, and podcasts on your TV.', color: '#1db954' }
         ];
 
         // Device artwork is bundled inline so HDMI tiles also work offline.
         var DEVICE_PRESETS = [
-            { key: 'default', title: '', color: '#0a84ff', shape: 'input' },
-            { key: 'ps5', title: 'PS5', color: '#123ca6', logo: 'playstation5' },
-            { key: 'ps4', title: 'PS4', color: '#173070', logo: 'playstation4' },
-            { key: 'xbox', title: 'Xbox', color: '#107c10', logo: 'xbox' },
-            { key: 'switch', title: 'Nintendo Switch', color: '#c82131', logo: 'nintendoswitch' },
-            { key: 'pc', title: 'Gaming PC', color: '#633ca6', shape: 'pc' }
+            { key: 'default', title: '', shape: 'input' },
+            { key: 'ps5', title: 'PS5', logo: 'playstation5' },
+            { key: 'ps4', title: 'PS4', logo: 'playstation4' },
+            { key: 'xbox', title: 'Xbox', logo: 'xbox' },
+            { key: 'switch', title: 'Nintendo Switch', logo: 'nintendoswitch' },
+            { key: 'pc', title: 'Gaming PC', shape: 'pc' }
         ];
         function readDeviceChoices() {
             try {
@@ -1306,10 +927,12 @@
         }
         function deviceArtwork(shape) {
             var drawings = {
-                pc: '<rect x="15" y="26" width="90" height="61" rx="6" fill="none" stroke="white" stroke-width="6"/><path d="M60 88v13m-22 0h44M24 75h72" stroke="white" stroke-width="6"/>',
-                input: '<path d="M25 34h70v37L80 86H40L25 71Z" fill="none" stroke="white" stroke-width="6"/><path d="M39 48v18m14-18v18m14-18v18m14-18v18" stroke="white" stroke-width="5"/>'
+                pc: '<rect x="15" y="22" width="90" height="61" rx="6"/><path d="M60 84v14m-22 0h44"/>',
+                input: '<path d="M10 38h100v26L98 82H22L10 64Z"/><path d="M34 58h4m12 0h4m12 0h4m12 0h4"/>',
+                globe: '<circle cx="60" cy="60" r="45"/><ellipse cx="60" cy="60" rx="20" ry="45"/><path d="M60 15v90M15 60h90M22 37h76M22 83h76"/>',
+                cube: '<path d="M60 14l40 22v46l-40 24-40-24V36ZM20 36l40 24 40-24M60 60v46"/>'
             };
-            return '<svg viewBox="0 0 120 120" aria-hidden="true">' + drawings[shape] + '</svg>';
+            return '<svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">' + drawings[shape] + '</svg>';
         }
         var APP_LOGOS = {
             'youtube.leanback.v4': 'youtube',
@@ -1323,32 +946,34 @@
         };
         // Chromium 38 (webOS 3.x) decodes SVG files in <img> but paints nothing, so
         // bundled brand logos are fetched and embedded as inline SVG instead.
+        var svgCache = {};
         function addInlineSvg(container, url, fallback) {
-            var xhr = new XMLHttpRequest();
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState !== 4) return;
-                var text = xhr.responseText || '';
-                if (text.indexOf('<svg') === -1) { if (fallback) fallback.style.visibility = ''; return; }
+            function insert(text) {
                 var holder = document.createElement('span');
                 holder.className = 'tile-brand-svg';
                 holder.innerHTML = text;
                 var svg = holder.getElementsByTagName('svg')[0];
-                if (!svg) { if (fallback) fallback.style.visibility = ''; return; }
+                if (!svg) return;
                 svg.setAttribute('width', '100%');
                 svg.setAttribute('height', '100%');
                 svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
                 svg.setAttribute('aria-hidden', 'true');
                 container.appendChild(holder);
-                if (fallback) fallback.style.visibility = 'hidden';
+                fallback.style.visibility = 'hidden';
+            }
+            if (svgCache[url]) { insert(svgCache[url]); return; }
+            var xhr = new XMLHttpRequest();
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== 4 || (xhr.responseText || '').indexOf('<svg') === -1) return;
+                svgCache[url] = xhr.responseText;
+                insert(svgCache[url]);
             };
-            try { xhr.open('GET', url, true); xhr.send(); }
-            catch (e) { if (fallback) fallback.style.visibility = ''; }
+            try { xhr.open('GET', url, true); xhr.send(); } catch (e) {}
         }
         function addTileImage(container, url, branded) {
             if (branded && /\.svg$/i.test(url)) { addInlineSvg(container, url, container.firstElementChild); return; }
             var img = document.createElement('img');
             img.alt = '';
-            if (branded) img.className = 'tile-brand-logo';
             var fallback = container.firstElementChild;
             if (fallback) fallback.style.visibility = 'hidden';
             img.onload = function() { if (fallback) fallback.style.visibility = 'hidden'; };
@@ -1379,20 +1004,6 @@
             'org.webosbrew.hbchannel'
         ];
 
-        var FALLBACK_MOVIES = [
-            { title: 'Dune: Part Two', badge: 'Sci-Fi • 8.8★', service: 'Watch on Max / Netflix', app: 'netflix', desc: 'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators.', poster: 'https://image.tmdb.org/t/p/w300/8b8R8l88Qje9dn9OE8PY05Nxl1X.jpg', color: '#e5a00d' },
-            { title: 'Oppenheimer', badge: 'Drama • 8.3★', service: 'Watch on Prime Video', app: 'amazon', desc: 'The story of American scientist J. Robert Oppenheimer and his role in developing the atomic bomb.', poster: '', color: '#00a8e1' },
-            { title: 'Spider-Man: Across the Spider-Verse', badge: 'Animation • 8.6★', service: 'Watch on Netflix', app: 'netflix', desc: 'Miles Morales catapults across the Multiverse to team up with Gwen Stacy and a new crew of Spider-People.', poster: '', color: '#5856d6' },
-            { title: 'Barbie', badge: 'Comedy • 7.0★', service: 'Watch on Max', app: 'netflix', desc: 'Barbie and Ken venture from Barbie Land to the real world in search of true happiness.', poster: '', color: '#ff375f' }
-        ];
-
-        var FALLBACK_SHOWS = [
-            { title: 'Severance', badge: 'Thriller • 8.7★', service: 'Trending Series', app: 'netflix', desc: 'Mark leads a team of office workers whose memories have been surgically divided between work and personal lives.', poster: 'https://image.tmdb.org/t/p/w300/e9Lra4Wv77L84a0d8lEwB47zYqS.jpg', color: '#0a84ff' },
-            { title: 'Demon Slayer: Infinity', badge: 'Anime • 8.9★', service: 'Watch on Crunchyroll', app: 'com.crunchyroll.webapp', desc: 'Tanjiro and the Hashira face the Upper Rank demons in the final stronghold.', poster: 'https://image.tmdb.org/t/p/w300/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg', color: '#f47521' },
-            { title: 'The Last of Us', badge: 'Drama • 8.8★', service: 'Watch on Max', app: 'netflix', desc: 'Joel and Ellie navigate a brutal, infected America in search of a cure.', poster: '', color: '#e5a00d' },
-            { title: 'Stranger Things', badge: 'Sci-Fi • 8.6★', service: 'Watch on Netflix', app: 'netflix', desc: 'A group of kids uncover supernatural mysteries in the small town of Hawkins, Indiana.', poster: '', color: '#ff0000' }
-        ];
-
         // --- Persistent State ---
         var state = {
             favorites: JSON.parse(localStorage.getItem('fmtv_favorites') || 'null') || DEFAULT_FAVORITES.slice(),
@@ -1400,59 +1011,40 @@
             city: localStorage.getItem('fmtv_city') || '',
             lat: parseFloat(localStorage.getItem('fmtv_lat') || '0'),
             lon: parseFloat(localStorage.getItem('fmtv_lon') || '0'),
-            theme: localStorage.getItem('fmtv_theme') || 'auto',
+            theme: savedTheme(),
             clockFormat: localStorage.getItem('fmtv_clock_format') || '24h',
-            perfMode: localStorage.getItem('fmtv_perf_mode') || 'standard',
-            tmdbKey: localStorage.getItem('fmtv_tmdb_key') || '',
             ipLocate: localStorage.getItem('fmtv_ip_locate') || 'off',
             lang: localStorage.getItem('fmtv_lang') || 'auto',
             textSize: localStorage.getItem('fmtv_text_size') || 'normal',
             catalog: DEFAULT_CATALOG.slice(),
-            picksTab: 'movies',
             hourlyForecast: [],
             sunrise: '',
             sunset: '',
-            isSunset: false,
-            isNight: true
+            utcOffset: 0
         };
 
         // --- Localization ---
         // English is the source language: every UI string below is looked up by its
         // English text, and anything without a translation simply stays English.
         // Written in plain ES5 for the Chromium 38 engine on webOS 3.x.
-        var APP_VERSION = '1.4.0'; // keep equal to app/appinfo.json (scripts/check.py enforces it)
+        var APP_VERSION = '1.5.0'; // keep equal to app/appinfo.json (scripts/check.py enforces it)
 
         var I18N = {
             pt: {
-                '⚙️ Customize': '⚙️ Personalizar', 'Favorite Apps': 'Apps Favoritos', 'Reorder': 'Reordenar', 'Done': 'Concluir', 'Cancel': 'Cancelar',
-                'Trending This Week': 'Em Alta na Semana', 'Movies': 'Filmes', 'Shows': 'Séries',
+                'Favorite apps': 'Apps favoritos', 'Customize': 'Personalizar', 'Crypto market': 'Mercado cripto', 'Live': 'Ao vivo', 'Offline': 'Sem conexão', 'Open': 'Abrir', 'Light': 'Claro', 'Dark': 'Escuro', 'Auto': 'Auto', 'Theme': 'Tema',
+                'Reorder': 'Reordenar', 'Done': 'Concluir', 'Cancel': 'Cancelar',
                 'Customize Free My TV': 'Personalizar o Free My TV', 'Press BACK or ESC to close': 'Pressione VOLTAR ou ESC para fechar',
                 '1. Select Apps for Glass Shelf (Click to Toggle)': '1. Escolha os Apps da Prateleira (Clique para Alternar)',
                 '2. HDMI Devices': '2. Dispositivos HDMI',
                 'Press a port to cycle its device. Save & Apply to keep your choices.': 'Pressione uma porta para trocar o dispositivo. Use Salvar e Aplicar para manter.',
                 '3. Preferences & Display': '3. Preferências e Tela',
-                'City Name (or leave Auto)': 'Nome da Cidade (ou deixe Auto)', 'Theme Mode': 'Tema',
-                'Auto (Follows Sunset)': 'Auto (Segue o Pôr do Sol)', 'Deep Midnight (Default)': 'Meia-Noite (Padrão)', 'Pure OLED Black': 'Preto OLED Puro', 'Daylight Blue': 'Azul Diurno',
+                'City Name (or leave Auto)': 'Nome da Cidade (ou deixe Auto)',
                 'Clock Format': 'Formato do Relógio', '24-Hour (20:30)': '24 Horas (20:30)', '12-Hour (8:30 PM)': '12 Horas (8:30 PM)',
-                'Performance Mode': 'Modo de Desempenho', 'Standard (Glass & Glow)': 'Padrão (Vidro e Brilho)', 'High Performance (60 FPS Boost)': 'Alto Desempenho (60 FPS)',
                 'Auto-locate by IP (sends your IP to ipapi.co)': 'Localizar por IP (envia seu IP ao ipapi.co)', 'Off (use the city above)': 'Desligado (usar a cidade acima)', 'On': 'Ligado',
-                'TMDB API Key (Optional)': 'Chave da API TMDB (Opcional)', 'Language': 'Idioma', 'Auto (TV language)': 'Auto (idioma da TV)',
+                'Language': 'Idioma', 'Auto (TV language)': 'Auto (idioma da TV)',
                 'Text Size (weather & clock)': 'Tamanho do texto (clima e relógio)', 'Normal': 'Normal', 'Large': 'Grande', 'Extra large': 'Extra grande',
                 'Reset Defaults': 'Restaurar Padrões', 'Save & Apply': 'Salvar e Aplicar',
                 'Weather & Sun': 'Clima e Sol', 'Next Hours': 'Próximas Horas', 'Sunrise': 'Nascer do Sol', 'Sunset': 'Pôr do Sol', 'Close': 'Fechar',
-                'e.g. Sao Paulo, Lisbon, NYC': 'ex.: São Paulo, Lisboa, Nova York', 'Optional for TMDB Trending': 'Opcional para o TMDB em Alta',
-                'Personalize': 'Personalizar', 'Customize Shelf & Settings': 'Personalizar Prateleira e Ajustes',
-                'Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.': 'Escolha quais apps da TV aparecem na prateleira, a cidade do clima e a chave do TMDB.',
-                'Live Forecast': 'Previsão ao Vivo', 'Local Weather & Sunset': 'Clima Local e Pôr do Sol', 'Live temperature and sky conditions powered by Open-Meteo.': 'Temperatura e condições do céu ao vivo via Open-Meteo.',
-                'Reorder tiles': 'Reordenar blocos', 'Rearrange your apps right here on the shelf.': 'Reorganize seus apps aqui mesmo na prateleira.',
-                'Save tile order': 'Salvar ordem', 'Cancel reordering': 'Cancelar reordenação', 'Trending': 'Em Alta',
-                "Switch the row below to this week's trending movies.": 'Mostra os filmes em alta da semana na linha abaixo.',
-                "Switch the row below to this week's trending TV shows.": 'Mostra as séries em alta da semana na linha abaixo.',
-                'App Launcher': 'Lançador de Apps', 'Clean & Ad-Free Home': 'Início Limpo e Sem Anúncios',
-                'Navigate smoothly with Magic Remote D-Pad or pointer. Launch apps in 100ms with zero ads.': 'Navegue com o direcional ou o ponteiro do Magic Remote. Abra apps em 100 ms, sem anúncios.',
-                'Selection': 'Seleção',
-                'Streaming': 'Streaming', 'Movies & Series': 'Filmes e Séries', 'Personal Media': 'Mídia Pessoal', 'Anime': 'Anime', 'Brazil Streaming': 'Streaming Brasileiro',
-                'External Input': 'Entrada Externa', 'Internet': 'Internet', 'System': 'Sistema', 'Local Media': 'Mídia Local', 'Movies & Shows': 'Filmes e Séries', 'Music': 'Música',
                 'Watch 4K videos, live streams, music, and coding radio.': 'Assista a vídeos em 4K, transmissões ao vivo e música.',
                 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.': 'Filmes, séries e originais ilimitados em 4K Dolby Vision.',
                 'Stream your personal home cinema, movies, and music library.': 'Sua biblioteca pessoal de filmes e músicas.',
@@ -1466,11 +1058,9 @@
                 'Watch Amazon Originals, popular movies, and live sports.': 'Assista a Amazon Originals, filmes populares e esportes ao vivo.',
                 'Disney, Pixar, Marvel, Star Wars, and National Geographic.': 'Disney, Pixar, Marvel, Star Wars e National Geographic.',
                 'Listen to millions of songs, albums, and podcasts on your TV.': 'Ouça milhões de músicas, álbuns e podcasts na TV.',
-                'OLED Zero • 60 FPS': 'OLED Zero • 60 FPS', 'Daylight • 60 FPS': 'Dia • 60 FPS', 'Sunset • 60 FPS': 'Pôr do Sol • 60 FPS', 'Night • 60 FPS': 'Noite • 60 FPS', '60 FPS • Onboard': '60 FPS • Na TV',
-                'Clear': 'Limpo', 'Offline Mode': 'Modo Offline',
+                'Offline Mode': 'Modo Offline',
                 'Clear Sky': 'Céu Limpo', 'Mostly Clear': 'Predomínio de Sol', 'Partly Cloudy': 'Parcialmente Nublado', 'Overcast': 'Nublado', 'Foggy': 'Neblina', 'Light Drizzle': 'Garoa',
                 'Rain': 'Chuva', 'Moderate Rain': 'Chuva Moderada', 'Snow': 'Neve', 'Rain Showers': 'Pancadas de Chuva', 'Thunderstorm': 'Tempestade', 'Fair': 'Tempo Firme',
-                'Curated Picks': 'Seleção Curada', 'TMDB Live': 'TMDB ao Vivo', 'Live Popular Feed': 'Populares ao Vivo', 'Watch on %s': 'Assista no %s', 'Watch trailer on YouTube': 'Ver trailer no YouTube', 'Trending Series': 'Série em Alta', 'Series': 'Série', 'Movie': 'Filme', 
                 'Accept the request on screen so Free My TV can list your installed apps.': 'Aceite o pedido na tela para o Free My TV listar seus apps instalados.',
                 'Open %s on your LG TV. Launching is unavailable in this preview.': 'Abra %s na sua TV LG. A abertura não está disponível nesta prévia.',
                 'Opening %s…': 'Abrindo %s…', '%s is not installed or is unavailable on this TV.': '%s não está instalado ou não está disponível nesta TV.',
@@ -1478,41 +1068,25 @@
                 'Could not confirm %s opened. Please try again.': 'Não foi possível confirmar a abertura de %s. Tente novamente.',
                 'No response opening %s. Please try again.': 'Sem resposta ao abrir %s. Tente novamente.',
                 '← / → Move • OK Place • Back Cancel': '← / → Mover • OK Soltar • Voltar Cancelar', 'Select a tile • OK Pick up • Done to save': 'Escolha um bloco • OK Pegar • Concluir para salvar',
-                '%s Apps • Instant Launch': '%s Apps • Abertura Instantânea',
                 'Select a tile first': 'Escolha um bloco primeiro', 'Could not save the order. Please try again.': 'Não foi possível salvar a ordem. Tente novamente.',
                 'Tile order saved': 'Ordem salva', 'Reordering cancelled': 'Reordenação cancelada', 'Max 8 apps on shelf': 'Máximo de 8 apps na prateleira',
                 'Defaults restored': 'Padrões restaurados', 'Saved & Applied!': 'Salvo e aplicado!'
             },
             es: {
-                '⚙️ Customize': '⚙️ Personalizar', 'Favorite Apps': 'Apps Favoritas', 'Reorder': 'Reordenar', 'Done': 'Listo', 'Cancel': 'Cancelar',
-                'Trending This Week': 'Tendencias de la Semana', 'Movies': 'Películas', 'Shows': 'Series',
+                'Favorite apps': 'Apps favoritas', 'Customize': 'Personalizar', 'Crypto market': 'Mercado cripto', 'Live': 'En vivo', 'Offline': 'Sin conexión', 'Open': 'Abrir', 'Light': 'Claro', 'Dark': 'Oscuro', 'Auto': 'Auto', 'Theme': 'Tema',
+                'Reorder': 'Reordenar', 'Done': 'Listo', 'Cancel': 'Cancelar',
                 'Customize Free My TV': 'Personalizar Free My TV', 'Press BACK or ESC to close': 'Pulsa ATRÁS o ESC para cerrar',
                 '1. Select Apps for Glass Shelf (Click to Toggle)': '1. Elige las Apps del Estante (Clic para Alternar)',
                 '2. HDMI Devices': '2. Dispositivos HDMI',
                 'Press a port to cycle its device. Save & Apply to keep your choices.': 'Pulsa un puerto para cambiar su dispositivo. Usa Guardar y Aplicar para conservarlo.',
                 '3. Preferences & Display': '3. Preferencias y Pantalla',
-                'City Name (or leave Auto)': 'Nombre de la Ciudad (o deja Auto)', 'Theme Mode': 'Tema',
-                'Auto (Follows Sunset)': 'Auto (Sigue el Atardecer)', 'Deep Midnight (Default)': 'Medianoche (Predeterminado)', 'Pure OLED Black': 'Negro OLED Puro', 'Daylight Blue': 'Azul Diurno',
+                'City Name (or leave Auto)': 'Nombre de la Ciudad (o deja Auto)',
                 'Clock Format': 'Formato del Reloj', '24-Hour (20:30)': '24 Horas (20:30)', '12-Hour (8:30 PM)': '12 Horas (8:30 PM)',
-                'Performance Mode': 'Modo de Rendimiento', 'Standard (Glass & Glow)': 'Estándar (Cristal y Brillo)', 'High Performance (60 FPS Boost)': 'Alto Rendimiento (60 FPS)',
                 'Auto-locate by IP (sends your IP to ipapi.co)': 'Ubicar por IP (envía tu IP a ipapi.co)', 'Off (use the city above)': 'Desactivado (usar la ciudad de arriba)', 'On': 'Activado',
-                'TMDB API Key (Optional)': 'Clave API de TMDB (Opcional)', 'Language': 'Idioma', 'Auto (TV language)': 'Auto (idioma del TV)',
+                'Language': 'Idioma', 'Auto (TV language)': 'Auto (idioma del TV)',
                 'Text Size (weather & clock)': 'Tamaño del texto (clima y reloj)', 'Normal': 'Normal', 'Large': 'Grande', 'Extra large': 'Extra grande',
                 'Reset Defaults': 'Restablecer', 'Save & Apply': 'Guardar y Aplicar',
                 'Weather & Sun': 'Clima y Sol', 'Next Hours': 'Próximas Horas', 'Sunrise': 'Amanecer', 'Sunset': 'Atardecer', 'Close': 'Cerrar',
-                'e.g. Sao Paulo, Lisbon, NYC': 'p. ej. Madrid, Lisboa, Nueva York', 'Optional for TMDB Trending': 'Opcional para tendencias de TMDB',
-                'Personalize': 'Personalizar', 'Customize Shelf & Settings': 'Personalizar Estante y Ajustes',
-                'Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.': 'Elige qué apps del TV aparecen en el estante, la ciudad del clima y la clave de TMDB.',
-                'Live Forecast': 'Pronóstico en Vivo', 'Local Weather & Sunset': 'Clima Local y Atardecer', 'Live temperature and sky conditions powered by Open-Meteo.': 'Temperatura y cielo en vivo con Open-Meteo.',
-                'Reorder tiles': 'Reordenar mosaicos', 'Rearrange your apps right here on the shelf.': 'Reorganiza tus apps aquí mismo en el estante.',
-                'Save tile order': 'Guardar orden', 'Cancel reordering': 'Cancelar reordenación', 'Trending': 'Tendencias',
-                "Switch the row below to this week's trending movies.": 'Muestra las películas en tendencia de la semana en la fila de abajo.',
-                "Switch the row below to this week's trending TV shows.": 'Muestra las series en tendencia de la semana en la fila de abajo.',
-                'App Launcher': 'Lanzador de Apps', 'Clean & Ad-Free Home': 'Inicio Limpio y Sin Anuncios',
-                'Navigate smoothly with Magic Remote D-Pad or pointer. Launch apps in 100ms with zero ads.': 'Navega con la cruceta o el puntero del Magic Remote. Abre apps en 100 ms, sin anuncios.',
-                'Selection': 'Selección',
-                'Streaming': 'Streaming', 'Movies & Series': 'Películas y Series', 'Personal Media': 'Medios Personales', 'Anime': 'Anime', 'Brazil Streaming': 'Streaming de Brasil',
-                'External Input': 'Entrada Externa', 'Internet': 'Internet', 'System': 'Sistema', 'Local Media': 'Medios Locales', 'Movies & Shows': 'Películas y Series', 'Music': 'Música',
                 'Watch 4K videos, live streams, music, and coding radio.': 'Mira vídeos en 4K, directos y música.',
                 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.': 'Películas, series y originales sin límite en 4K Dolby Vision.',
                 'Stream your personal home cinema, movies, and music library.': 'Tu biblioteca personal de películas y música.',
@@ -1526,11 +1100,9 @@
                 'Watch Amazon Originals, popular movies, and live sports.': 'Mira Amazon Originals, películas populares y deportes en vivo.',
                 'Disney, Pixar, Marvel, Star Wars, and National Geographic.': 'Disney, Pixar, Marvel, Star Wars y National Geographic.',
                 'Listen to millions of songs, albums, and podcasts on your TV.': 'Escucha millones de canciones, álbumes y podcasts en tu TV.',
-                'OLED Zero • 60 FPS': 'OLED Zero • 60 FPS', 'Daylight • 60 FPS': 'Día • 60 FPS', 'Sunset • 60 FPS': 'Atardecer • 60 FPS', 'Night • 60 FPS': 'Noche • 60 FPS', '60 FPS • Onboard': '60 FPS • En el TV',
-                'Clear': 'Despejado', 'Offline Mode': 'Modo Sin Conexión',
+                'Offline Mode': 'Modo Sin Conexión',
                 'Clear Sky': 'Cielo Despejado', 'Mostly Clear': 'Mayormente Despejado', 'Partly Cloudy': 'Parcialmente Nublado', 'Overcast': 'Nublado', 'Foggy': 'Niebla', 'Light Drizzle': 'Llovizna',
                 'Rain': 'Lluvia', 'Moderate Rain': 'Lluvia Moderada', 'Snow': 'Nieve', 'Rain Showers': 'Chubascos', 'Thunderstorm': 'Tormenta', 'Fair': 'Buen Tiempo',
-                'Curated Picks': 'Selección Curada', 'TMDB Live': 'TMDB en Vivo', 'Live Popular Feed': 'Populares en Vivo', 'Watch on %s': 'Ver en %s', 'Watch trailer on YouTube': 'Ver tráiler en YouTube', 'Trending Series': 'Serie en Tendencia', 'Series': 'Serie', 'Movie': 'Película',
                 'Accept the request on screen so Free My TV can list your installed apps.': 'Acepta la solicitud en pantalla para que Free My TV pueda listar tus apps instaladas.',
                 'Open %s on your LG TV. Launching is unavailable in this preview.': 'Abre %s en tu TV LG. No se puede abrir en esta vista previa.',
                 'Opening %s…': 'Abriendo %s…', '%s is not installed or is unavailable on this TV.': '%s no está instalada o no está disponible en este TV.',
@@ -1538,41 +1110,25 @@
                 'Could not confirm %s opened. Please try again.': 'No se pudo confirmar que %s se abrió. Inténtalo de nuevo.',
                 'No response opening %s. Please try again.': 'Sin respuesta al abrir %s. Inténtalo de nuevo.',
                 '← / → Move • OK Place • Back Cancel': '← / → Mover • OK Soltar • Atrás Cancelar', 'Select a tile • OK Pick up • Done to save': 'Elige un mosaico • OK Coger • Listo para guardar',
-                '%s Apps • Instant Launch': '%s Apps • Apertura Instantánea',
                 'Select a tile first': 'Elige un mosaico primero', 'Could not save the order. Please try again.': 'No se pudo guardar el orden. Inténtalo de nuevo.',
                 'Tile order saved': 'Orden guardado', 'Reordering cancelled': 'Reordenación cancelada', 'Max 8 apps on shelf': 'Máximo 8 apps en el estante',
                 'Defaults restored': 'Valores restablecidos', 'Saved & Applied!': '¡Guardado y aplicado!'
             },
             de: {
-                '⚙️ Customize': '⚙️ Anpassen', 'Favorite Apps': 'Lieblings-Apps', 'Reorder': 'Sortieren', 'Done': 'Fertig', 'Cancel': 'Abbrechen',
-                'Trending This Week': 'Trends der Woche', 'Movies': 'Filme', 'Shows': 'Serien',
+                'Favorite apps': 'Lieblings-Apps', 'Customize': 'Anpassen', 'Crypto market': 'Kryptomarkt', 'Live': 'Live', 'Offline': 'Offline', 'Open': 'Öffnen', 'Light': 'Hell', 'Dark': 'Dunkel', 'Auto': 'Auto', 'Theme': 'Design',
+                'Reorder': 'Sortieren', 'Done': 'Fertig', 'Cancel': 'Abbrechen',
                 'Customize Free My TV': 'Free My TV anpassen', 'Press BACK or ESC to close': 'Zum Schließen ZURÜCK oder ESC drücken',
                 '1. Select Apps for Glass Shelf (Click to Toggle)': '1. Apps für die Leiste wählen (Klicken zum Umschalten)',
                 '2. HDMI Devices': '2. HDMI-Geräte',
                 'Press a port to cycle its device. Save & Apply to keep your choices.': 'Anschluss drücken, um das Gerät zu wechseln. Mit Speichern & Anwenden übernehmen.',
                 '3. Preferences & Display': '3. Einstellungen & Anzeige',
-                'City Name (or leave Auto)': 'Stadtname (oder Auto lassen)', 'Theme Mode': 'Design',
-                'Auto (Follows Sunset)': 'Auto (folgt dem Sonnenuntergang)', 'Deep Midnight (Default)': 'Mitternacht (Standard)', 'Pure OLED Black': 'Reines OLED-Schwarz', 'Daylight Blue': 'Tagesblau',
+                'City Name (or leave Auto)': 'Stadtname (oder Auto lassen)',
                 'Clock Format': 'Uhrzeitformat', '24-Hour (20:30)': '24 Stunden (20:30)', '12-Hour (8:30 PM)': '12 Stunden (8:30 PM)',
-                'Performance Mode': 'Leistungsmodus', 'Standard (Glass & Glow)': 'Standard (Glas & Glanz)', 'High Performance (60 FPS Boost)': 'Hohe Leistung (60 FPS)',
                 'Auto-locate by IP (sends your IP to ipapi.co)': 'Standort per IP (sendet Ihre IP an ipapi.co)', 'Off (use the city above)': 'Aus (Stadt oben verwenden)', 'On': 'An',
-                'TMDB API Key (Optional)': 'TMDB-API-Schlüssel (optional)', 'Language': 'Sprache', 'Auto (TV language)': 'Auto (TV-Sprache)',
+                'Language': 'Sprache', 'Auto (TV language)': 'Auto (TV-Sprache)',
                 'Text Size (weather & clock)': 'Textgröße (Wetter & Uhr)', 'Normal': 'Normal', 'Large': 'Groß', 'Extra large': 'Sehr groß',
                 'Reset Defaults': 'Zurücksetzen', 'Save & Apply': 'Speichern & Anwenden',
                 'Weather & Sun': 'Wetter & Sonne', 'Next Hours': 'Nächste Stunden', 'Sunrise': 'Sonnenaufgang', 'Sunset': 'Sonnenuntergang', 'Close': 'Schließen',
-                'e.g. Sao Paulo, Lisbon, NYC': 'z. B. Berlin, Wien, Zürich', 'Optional for TMDB Trending': 'Optional für TMDB-Trends',
-                'Personalize': 'Anpassen', 'Customize Shelf & Settings': 'Leiste & Einstellungen anpassen',
-                'Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.': 'Wählen Sie, welche TV-Apps in der Leiste erscheinen, die Wetterstadt und den TMDB-Schlüssel.',
-                'Live Forecast': 'Live-Vorhersage', 'Local Weather & Sunset': 'Lokales Wetter & Sonnenuntergang', 'Live temperature and sky conditions powered by Open-Meteo.': 'Live-Temperatur und Himmelslage über Open-Meteo.',
-                'Reorder tiles': 'Kacheln sortieren', 'Rearrange your apps right here on the shelf.': 'Ordnen Sie Ihre Apps direkt in der Leiste neu an.',
-                'Save tile order': 'Reihenfolge speichern', 'Cancel reordering': 'Sortieren abbrechen', 'Trending': 'Trends',
-                "Switch the row below to this week's trending movies.": 'Zeigt unten die Film-Trends der Woche.',
-                "Switch the row below to this week's trending TV shows.": 'Zeigt unten die Serien-Trends der Woche.',
-                'App Launcher': 'App-Starter', 'Clean & Ad-Free Home': 'Aufgeräumter Startbildschirm ohne Werbung',
-                'Navigate smoothly with Magic Remote D-Pad or pointer. Launch apps in 100ms with zero ads.': 'Navigieren Sie mit Steuerkreuz oder Magic-Remote-Zeiger. Apps starten in 100 ms, ganz ohne Werbung.',
-                'Selection': 'Auswahl',
-                'Streaming': 'Streaming', 'Movies & Series': 'Filme & Serien', 'Personal Media': 'Eigene Medien', 'Anime': 'Anime', 'Brazil Streaming': 'Brasilien-Streaming',
-                'External Input': 'Externer Eingang', 'Internet': 'Internet', 'System': 'System', 'Local Media': 'Lokale Medien', 'Movies & Shows': 'Filme & Serien', 'Music': 'Musik',
                 'Watch 4K videos, live streams, music, and coding radio.': 'Videos in 4K, Livestreams und Musik.',
                 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.': 'Unbegrenzt Filme, Serien und Originals in 4K Dolby Vision.',
                 'Stream your personal home cinema, movies, and music library.': 'Ihre persönliche Film- und Musikbibliothek.',
@@ -1586,11 +1142,9 @@
                 'Watch Amazon Originals, popular movies, and live sports.': 'Amazon Originals, beliebte Filme und Live-Sport.',
                 'Disney, Pixar, Marvel, Star Wars, and National Geographic.': 'Disney, Pixar, Marvel, Star Wars und National Geographic.',
                 'Listen to millions of songs, albums, and podcasts on your TV.': 'Millionen Songs, Alben und Podcasts auf Ihrem TV.',
-                'OLED Zero • 60 FPS': 'OLED Zero • 60 FPS', 'Daylight • 60 FPS': 'Tag • 60 FPS', 'Sunset • 60 FPS': 'Abendrot • 60 FPS', 'Night • 60 FPS': 'Nacht • 60 FPS', '60 FPS • Onboard': '60 FPS • Auf dem TV',
-                'Clear': 'Klar', 'Offline Mode': 'Offline-Modus',
+                'Offline Mode': 'Offline-Modus',
                 'Clear Sky': 'Klarer Himmel', 'Mostly Clear': 'Überwiegend klar', 'Partly Cloudy': 'Teils bewölkt', 'Overcast': 'Bedeckt', 'Foggy': 'Nebel', 'Light Drizzle': 'Leichter Nieselregen',
                 'Rain': 'Regen', 'Moderate Rain': 'Mäßiger Regen', 'Snow': 'Schnee', 'Rain Showers': 'Regenschauer', 'Thunderstorm': 'Gewitter', 'Fair': 'Heiter',
-                'Curated Picks': 'Kuratierte Auswahl', 'TMDB Live': 'TMDB Live', 'Live Popular Feed': 'Live-Beliebtes', 'Watch on %s': 'Ansehen auf %s', 'Watch trailer on YouTube': 'Trailer auf YouTube ansehen', 'Trending Series': 'Trend-Serie', 'Series': 'Serie', 'Movie': 'Film',
                 'Accept the request on screen so Free My TV can list your installed apps.': 'Bestätigen Sie die Anfrage am Bildschirm, damit Free My TV Ihre installierten Apps auflisten kann.',
                 'Open %s on your LG TV. Launching is unavailable in this preview.': 'Öffnen Sie %s auf Ihrem LG-TV. Starten ist in dieser Vorschau nicht möglich.',
                 'Opening %s…': '%s wird geöffnet…', '%s is not installed or is unavailable on this TV.': '%s ist nicht installiert oder auf diesem TV nicht verfügbar.',
@@ -1598,41 +1152,25 @@
                 'Could not confirm %s opened. Please try again.': 'Das Öffnen von %s konnte nicht bestätigt werden. Bitte erneut versuchen.',
                 'No response opening %s. Please try again.': 'Keine Antwort beim Öffnen von %s. Bitte erneut versuchen.',
                 '← / → Move • OK Place • Back Cancel': '← / → Bewegen • OK Ablegen • Zurück Abbrechen', 'Select a tile • OK Pick up • Done to save': 'Kachel wählen • OK Aufnehmen • Fertig zum Speichern',
-                '%s Apps • Instant Launch': '%s Apps • Sofortstart',
                 'Select a tile first': 'Zuerst eine Kachel wählen', 'Could not save the order. Please try again.': 'Reihenfolge konnte nicht gespeichert werden. Bitte erneut versuchen.',
                 'Tile order saved': 'Reihenfolge gespeichert', 'Reordering cancelled': 'Sortieren abgebrochen', 'Max 8 apps on shelf': 'Maximal 8 Apps in der Leiste',
                 'Defaults restored': 'Standardwerte wiederhergestellt', 'Saved & Applied!': 'Gespeichert & angewendet!'
             },
             fr: {
-                '⚙️ Customize': '⚙️ Personnaliser', 'Favorite Apps': 'Applis Favorites', 'Reorder': 'Réorganiser', 'Done': 'Terminé', 'Cancel': 'Annuler',
-                'Trending This Week': 'Tendances de la Semaine', 'Movies': 'Films', 'Shows': 'Séries',
+                'Favorite apps': 'Applis favorites', 'Customize': 'Personnaliser', 'Crypto market': 'Marché crypto', 'Live': 'En direct', 'Offline': 'Hors ligne', 'Open': 'Ouvrir', 'Light': 'Clair', 'Dark': 'Sombre', 'Auto': 'Auto', 'Theme': 'Thème',
+                'Reorder': 'Réorganiser', 'Done': 'Terminé', 'Cancel': 'Annuler',
                 'Customize Free My TV': 'Personnaliser Free My TV', 'Press BACK or ESC to close': 'Appuyez sur RETOUR ou ÉCHAP pour fermer',
                 '1. Select Apps for Glass Shelf (Click to Toggle)': '1. Choisissez les Applis de l’Étagère (Cliquez pour Basculer)',
                 '2. HDMI Devices': '2. Appareils HDMI',
                 'Press a port to cycle its device. Save & Apply to keep your choices.': 'Appuyez sur un port pour changer d’appareil. Utilisez Enregistrer et Appliquer pour conserver.',
                 '3. Preferences & Display': '3. Préférences et Affichage',
-                'City Name (or leave Auto)': 'Nom de la Ville (ou laissez Auto)', 'Theme Mode': 'Thème',
-                'Auto (Follows Sunset)': 'Auto (Suit le Coucher du Soleil)', 'Deep Midnight (Default)': 'Minuit (Par défaut)', 'Pure OLED Black': 'Noir OLED Pur', 'Daylight Blue': 'Bleu Jour',
+                'City Name (or leave Auto)': 'Nom de la Ville (ou laissez Auto)',
                 'Clock Format': 'Format de l’Horloge', '24-Hour (20:30)': '24 Heures (20:30)', '12-Hour (8:30 PM)': '12 Heures (8:30 PM)',
-                'Performance Mode': 'Mode Performance', 'Standard (Glass & Glow)': 'Standard (Verre et Lueur)', 'High Performance (60 FPS Boost)': 'Haute Performance (60 FPS)',
                 'Auto-locate by IP (sends your IP to ipapi.co)': 'Localiser par IP (envoie votre IP à ipapi.co)', 'Off (use the city above)': 'Désactivé (utiliser la ville ci-dessus)', 'On': 'Activé',
-                'TMDB API Key (Optional)': 'Clé API TMDB (Facultatif)', 'Language': 'Langue', 'Auto (TV language)': 'Auto (langue de la TV)',
+                'Language': 'Langue', 'Auto (TV language)': 'Auto (langue de la TV)',
                 'Text Size (weather & clock)': 'Taille du texte (météo et horloge)', 'Normal': 'Normal', 'Large': 'Grand', 'Extra large': 'Très grand',
                 'Reset Defaults': 'Réinitialiser', 'Save & Apply': 'Enregistrer et Appliquer',
                 'Weather & Sun': 'Météo et Soleil', 'Next Hours': 'Prochaines Heures', 'Sunrise': 'Lever du Soleil', 'Sunset': 'Coucher du Soleil', 'Close': 'Fermer',
-                'e.g. Sao Paulo, Lisbon, NYC': 'p. ex. Paris, Lisbonne, New York', 'Optional for TMDB Trending': 'Facultatif pour les tendances TMDB',
-                'Personalize': 'Personnaliser', 'Customize Shelf & Settings': 'Personnaliser l’Étagère et les Réglages',
-                'Choose which installed TV apps appear on your shelf, configure weather city, and TMDB key.': 'Choisissez les applis de la TV affichées sur l’étagère, la ville météo et la clé TMDB.',
-                'Live Forecast': 'Prévisions en Direct', 'Local Weather & Sunset': 'Météo Locale et Coucher du Soleil', 'Live temperature and sky conditions powered by Open-Meteo.': 'Température et ciel en direct via Open-Meteo.',
-                'Reorder tiles': 'Réorganiser les tuiles', 'Rearrange your apps right here on the shelf.': 'Réorganisez vos applis directement sur l’étagère.',
-                'Save tile order': 'Enregistrer l’ordre', 'Cancel reordering': 'Annuler la réorganisation', 'Trending': 'Tendances',
-                "Switch the row below to this week's trending movies.": 'Affiche les films tendance de la semaine dans la rangée ci-dessous.',
-                "Switch the row below to this week's trending TV shows.": 'Affiche les séries tendance de la semaine dans la rangée ci-dessous.',
-                'App Launcher': 'Lanceur d’Applis', 'Clean & Ad-Free Home': 'Accueil Épuré et Sans Publicité',
-                'Navigate smoothly with Magic Remote D-Pad or pointer. Launch apps in 100ms with zero ads.': 'Naviguez avec la croix directionnelle ou le pointeur Magic Remote. Lancez des applis en 100 ms, sans publicité.',
-                'Selection': 'Sélection',
-                'Streaming': 'Streaming', 'Movies & Series': 'Films et Séries', 'Personal Media': 'Médias Personnels', 'Anime': 'Anime', 'Brazil Streaming': 'Streaming Brésilien',
-                'External Input': 'Entrée Externe', 'Internet': 'Internet', 'System': 'Système', 'Local Media': 'Médias Locaux', 'Movies & Shows': 'Films et Séries', 'Music': 'Musique',
                 'Watch 4K videos, live streams, music, and coding radio.': 'Vidéos 4K, directs et musique.',
                 'Unlimited movies, TV shows, and originals in 4K Dolby Vision.': 'Films, séries et originaux illimités en 4K Dolby Vision.',
                 'Stream your personal home cinema, movies, and music library.': 'Votre bibliothèque personnelle de films et de musique.',
@@ -1646,11 +1184,9 @@
                 'Watch Amazon Originals, popular movies, and live sports.': 'Amazon Originals, films populaires et sport en direct.',
                 'Disney, Pixar, Marvel, Star Wars, and National Geographic.': 'Disney, Pixar, Marvel, Star Wars et National Geographic.',
                 'Listen to millions of songs, albums, and podcasts on your TV.': 'Des millions de titres, d’albums et de podcasts sur votre TV.',
-                'OLED Zero • 60 FPS': 'OLED Zero • 60 FPS', 'Daylight • 60 FPS': 'Jour • 60 FPS', 'Sunset • 60 FPS': 'Crépuscule • 60 FPS', 'Night • 60 FPS': 'Nuit • 60 FPS', '60 FPS • Onboard': '60 FPS • Sur la TV',
-                'Clear': 'Dégagé', 'Offline Mode': 'Mode Hors Ligne',
+                'Offline Mode': 'Mode Hors Ligne',
                 'Clear Sky': 'Ciel Dégagé', 'Mostly Clear': 'Plutôt Dégagé', 'Partly Cloudy': 'Partiellement Nuageux', 'Overcast': 'Couvert', 'Foggy': 'Brouillard', 'Light Drizzle': 'Légère Bruine',
                 'Rain': 'Pluie', 'Moderate Rain': 'Pluie Modérée', 'Snow': 'Neige', 'Rain Showers': 'Averses', 'Thunderstorm': 'Orage', 'Fair': 'Beau Temps',
-                'Curated Picks': 'Sélection', 'TMDB Live': 'TMDB en Direct', 'Live Popular Feed': 'Populaires en Direct', 'Watch on %s': 'À voir sur %s', 'Watch trailer on YouTube': 'Voir la bande-annonce sur YouTube', 'Trending Series': 'Série Tendance', 'Series': 'Série', 'Movie': 'Film',
                 'Accept the request on screen so Free My TV can list your installed apps.': 'Acceptez la demande à l’écran pour que Free My TV puisse lister vos applis installées.',
                 'Open %s on your LG TV. Launching is unavailable in this preview.': 'Ouvrez %s sur votre TV LG. Le lancement n’est pas disponible dans cet aperçu.',
                 'Opening %s…': 'Ouverture de %s…', '%s is not installed or is unavailable on this TV.': '%s n’est pas installée ou n’est pas disponible sur cette TV.',
@@ -1658,7 +1194,6 @@
                 'Could not confirm %s opened. Please try again.': 'Impossible de confirmer l’ouverture de %s. Veuillez réessayer.',
                 'No response opening %s. Please try again.': 'Aucune réponse à l’ouverture de %s. Veuillez réessayer.',
                 '← / → Move • OK Place • Back Cancel': '← / → Déplacer • OK Poser • Retour Annuler', 'Select a tile • OK Pick up • Done to save': 'Choisissez une tuile • OK Saisir • Terminé pour enregistrer',
-                '%s Apps • Instant Launch': '%s Applis • Lancement Instantané',
                 'Select a tile first': 'Choisissez d’abord une tuile', 'Could not save the order. Please try again.': 'Impossible d’enregistrer l’ordre. Veuillez réessayer.',
                 'Tile order saved': 'Ordre enregistré', 'Reordering cancelled': 'Réorganisation annulée', 'Max 8 apps on shelf': '8 applis maximum sur l’étagère',
                 'Defaults restored': 'Valeurs par défaut rétablies', 'Saved & Applied!': 'Enregistré et appliqué !'
@@ -1681,7 +1216,7 @@
             return out;
         }
 
-        var I18N_SKIP_IDS = { appVersion: 1, themeBadge: 1, shelfCountHint: 1, picksSourceBadge: 1, toastMsg: 1 };
+        var I18N_SKIP_IDS = { appVersion: 1, shelfHint: 1, toastMsg: 1 };
 
         // Static markup is written in English; remember each translatable leaf's
         // original text the first time through so switching languages is lossless.
@@ -1697,11 +1232,10 @@
                 }
                 el.textContent = t(el.dataset.en);
             }
-            var inputs = document.body.querySelectorAll('input[placeholder]');
-            for (var j = 0; j < inputs.length; j++) {
-                if (inputs[j].dataset.enPlaceholder === undefined) inputs[j].dataset.enPlaceholder = inputs[j].getAttribute('placeholder');
-                inputs[j].setAttribute('placeholder', t(inputs[j].dataset.enPlaceholder));
-            }
+            toArray(document.querySelectorAll('header [aria-label]')).forEach(function(el) {
+                if (el.dataset.enLabel === undefined) el.dataset.enLabel = el.getAttribute('aria-label');
+                el.setAttribute('aria-label', t(el.dataset.enLabel));
+            });
             document.documentElement.setAttribute('lang', currentLang());
         }
 
@@ -1768,8 +1302,6 @@
 
             var opts = { weekday: 'short', month: 'short', day: 'numeric' };
             var dateStr = now.toLocaleDateString(LANG_LOCALES[currentLang()], opts);
-            document.getElementById('dateText').textContent = dateStr;
-
             document.getElementById('screensaverClock').textContent = timeStr;
             document.getElementById('screensaverDate').textContent = dateStr;
         }
@@ -1791,45 +1323,16 @@
             if (state.textSize === 'large' || state.textSize === 'xlarge') root.classList.add('ts-' + state.textSize);
         }
 
-        function applyPerfMode() {
-            if (state.perfMode === 'high') {
-                document.body.classList.add('perf-mode');
-                document.documentElement.classList.add('perf-mode');
-            } else {
-                document.body.classList.remove('perf-mode');
-                document.documentElement.classList.remove('perf-mode');
-            }
+        function cityTime() {
+            return new Date(Date.now() + state.utcOffset * 1000).toISOString().slice(11, 16);
         }
 
-        // --- Theme Engine ---
         function applyTheme() {
-            document.body.classList.remove('theme-day', 'theme-sunset', 'theme-oled');
-            document.documentElement.classList.remove('theme-day', 'theme-sunset', 'theme-oled');
-            var badge = document.getElementById('themeBadge');
-            var perfSuffix = state.perfMode === 'high' ? ' ⚡' : '';
-            if (state.theme === 'oled') {
-                document.body.classList.add('theme-oled');
-                document.documentElement.classList.add('theme-oled');
-                badge.textContent = t('OLED Zero • 60 FPS') + perfSuffix;
-            } else if (state.theme === 'day') {
-                document.body.classList.add('theme-day');
-                document.documentElement.classList.add('theme-day');
-                badge.textContent = t('Daylight • 60 FPS') + perfSuffix;
-            } else if (state.theme === 'auto') {
-                if (state.isSunset) {
-                    document.body.classList.add('theme-sunset');
-                    document.documentElement.classList.add('theme-sunset');
-                    badge.textContent = t('Sunset • 60 FPS') + perfSuffix;
-                } else if (!state.isNight) {
-                    document.body.classList.add('theme-day');
-                    document.documentElement.classList.add('theme-day');
-                    badge.textContent = t('Daylight • 60 FPS') + perfSuffix;
-                } else {
-                    badge.textContent = t('Night • 60 FPS') + perfSuffix;
-                }
-            } else {
-                badge.textContent = t('60 FPS • Onboard') + perfSuffix;
-            }
+            var isNight = state.sunset ? cityTime() < state.sunrise || cityTime() >= state.sunset : isNightByClock();
+            setLightTheme(state.theme, isNight);
+            toArray(document.querySelectorAll('#themeSwitch button')).forEach(function(button) {
+                button.setAttribute('aria-pressed', String(button.dataset.theme === state.theme));
+            });
         }
 
         // --- Live Weather & Sunset (Open-Meteo) ---
@@ -1845,11 +1348,7 @@
         // engine LG ships on webOS 3.x - either would otherwise throw
         // synchronously and abort the rest of the boot sequence below it.
         function fetchWeather() {
-            if (typeof fetch !== 'function') {
-                document.getElementById('weatherText').textContent = '22°C • ' + t('Clear');
-                document.getElementById('weatherSub').textContent = state.city || t('Offline Mode');
-                return;
-            }
+            if (typeof fetch !== 'function') return;
 
             var lat = state.lat;
             var lon = state.lon;
@@ -1885,11 +1384,11 @@
                     }
                 })
                 .then(function() {
-                    // Default to Sao Paulo coordinates if offline/blocked
+                    // No city chosen (or not found): Aparecida de Goiânia
                     if (!lat && !lon) {
-                        lat = -23.55;
-                        lon = -46.63;
-                        cityLabel = cityLabel || 'São Paulo';
+                        lat = -16.82;
+                        lon = -49.24;
+                        cityLabel = 'Aparecida de Goiânia';
                     }
 
                     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
@@ -1913,8 +1412,9 @@
                         var isDay = data.current.is_day === 1;
                         var wmo = WMO_CODES[code] || ['⛅', 'Fair'];
 
-                        document.getElementById('weatherIcon').textContent = isDay ? wmo[0] : '🌙';
-                        document.getElementById('weatherText').textContent = temp + '°C • ' + t(wmo[1]);
+                        document.getElementById('weatherWidget').textContent = temp + '°C';
+                        document.getElementById('drawerIcon').textContent = isDay ? wmo[0] : '🌙';
+                        document.getElementById('drawerTemp').textContent = temp + '°C • ' + t(wmo[1]);
 
                         var sunsetStr = '';
                         if (data.daily) {
@@ -1924,12 +1424,10 @@
                             if (data.daily.sunset && data.daily.sunset[0]) {
                                 state.sunset = data.daily.sunset[0].split('T')[1];
                                 sunsetStr = ' • ' + t('Sunset') + ' ' + state.sunset;
-                                var sunsetHour = parseInt(state.sunset.split(':')[0], 10);
-                                state.isSunset = Math.abs(localNow.getUTCHours() - sunsetHour) <= 1;
                             }
                         }
-                        state.isNight = !isDay;
-                        document.getElementById('weatherSub').textContent = cityLabel + sunsetStr;
+                        state.utcOffset = data.utc_offset_seconds || 0;
+                        document.getElementById('drawerCityLabel').textContent = cityLabel + sunsetStr;
                         applyTheme();
                     }
 
@@ -1951,140 +1449,61 @@
                     renderDrawerForecast();
                 })
                 .catch(function(err) {
-                    document.getElementById('weatherText').textContent = '22°C • ' + t('Clear');
-                    document.getElementById('weatherSub').textContent = state.city || t('Offline Mode');
+                    document.getElementById('weatherWidget').textContent = '--°C';
+                    document.getElementById('drawerTemp').textContent = '--°C';
+                    document.getElementById('drawerCityLabel').textContent = t('Offline Mode');
                 });
         }
 
-        // --- Live Trending Picks (TMDB + Live TVMaze Zero-Key Feed), split by Movies/Shows tab ---
-        function fetchTrendingPicks() {
-            var badge = document.getElementById('picksSourceBadge');
-            var tab = state.picksTab;
-            var tmdbMediaPath = tab === 'shows' ? 'tv' : 'movie';
+        // --- Crypto Market (Binance public market data, no key) ---
+        var BINANCE = 'https://data-api.binance.vision/api/v3/';
+        var SPARK_REFRESH_MS = 15 * 60 * 1000;
+        var cryptoMarket = document.getElementById('cryptoMarket');
+        var coinEls = toArray(document.querySelectorAll('.coin'));
+        var sparksAt = 0;
 
-            function showCurated() {
-                if (tab !== state.picksTab) return;
-                badge.textContent = t('Curated Picks');
-                renderPicks(tab === 'shows' ? FALLBACK_SHOWS : FALLBACK_MOVIES);
-            }
-
-            if (typeof fetch !== 'function') {
-                showCurated();
-                return;
-            }
-
-            // 1. If user provided a TMDB API Key, fetch live from TMDB for the active tab
-            var tmdbPromise;
-            if (state.tmdbKey && state.tmdbKey.trim().length > 8) {
-                var key = state.tmdbKey.trim();
-                var headers = key.length > 40 ? { 'Authorization': 'Bearer ' + key } : {};
-                var url = key.length > 40
-                    ? 'https://api.themoviedb.org/3/trending/' + tmdbMediaPath + '/week?language=en-US'
-                    : 'https://api.themoviedb.org/3/trending/' + tmdbMediaPath + '/week?api_key=' + encodeURIComponent(key);
-
-                tmdbPromise = fetch(url, { headers: headers })
-                    .then(function(res) { return res.json(); })
-                    .then(function(data) {
-                        if (data.results && data.results.length >= 4 && tab === state.picksTab) {
-                            var results = data.results.slice(0, 4);
-                            var items = results.map(function(item) {
-                                var title = item.title || item.name || 'Trending';
-                                var score = item.vote_average ? item.vote_average.toFixed(1) + '★' : 'Hot';
-                                return {
-                                    title: title,
-                                    badge: t(tab === 'shows' ? 'Series' : 'Movie') + ' • ' + score,
-                                    service: 'TMDB Trending',
-                                    app: 'netflix',
-                                    desc: item.overview || 'Trending worldwide this week.',
-                                    poster: item.poster_path ? 'https://image.tmdb.org/t/p/w300' + item.poster_path : '',
-                                    color: '#0a84ff'
-                                };
-                            });
-                            badge.textContent = t('TMDB Live');
-                            renderPicks(items);
-
-                            // TMDB can't say which streaming service carries a title, so cards open its
-                            // YouTube trailer directly when one exists (contentTarget deep link), and
-                            // keep the plain app launch otherwise.
-                            Promise.all(results.map(function(item) {
-                                var videosUrl = 'https://api.themoviedb.org/3/' + tmdbMediaPath + '/' + encodeURIComponent(item.id) + '/videos' +
-                                    (key.length > 40 ? '' : '?api_key=' + encodeURIComponent(key));
-                                return fetch(videosUrl, { headers: headers })
-                                    .then(function(res) { return res.json(); })
-                                    .then(function(v) {
-                                        var clip = arrFind(v.results || [], function(r) { return r.site === 'YouTube' && r.type === 'Trailer'; });
-                                        return clip ? String(clip.key) : '';
-                                    })
-                                    .catch(function() { return ''; });
-                            })).then(function(keys) {
-                                if (tab !== state.picksTab) return;
-                                var linked = false;
-                                keys.forEach(function(videoKey, i) {
-                                    var target = 'https://www.youtube.com/tv?v=' + videoKey;
-                                    if (videoKey && CONTENT_TARGET_RE.test(target)) {
-                                        items[i].app = 'youtube.leanback.v4';
-                                        items[i].contentTarget = target;
-                                        items[i].service = 'Watch trailer on YouTube';
-                                        linked = true;
-                                    }
-                                });
-                                if (linked) renderPicks(items);
-                            });
-                            return true;
-                        }
-                        return false;
-                    })
-                    .catch(function() { return false; });
-            } else {
-                tmdbPromise = Promise.resolve(false);
-            }
-
-            tmdbPromise
-                .then(function(handled) {
-                    if (handled) return true;
-
-                    // 2. Zero-Key Live Fallback: TVMaze only has TV data, so it covers the Shows tab;
-                    //    the Movies tab falls through to the curated list below without a TMDB key.
-                    if (tab === 'shows') {
-                        return fetch('https://api.tvmaze.com/shows?page=0')
-                            .then(function(res) { return res.json(); })
-                            .then(function(shows) {
-                                if (Array.isArray(shows) && shows.length > 0 && tab === state.picksTab) {
-                                    var topShows = shows
-                                        .filter(function(s) { return s.rating && s.rating.average >= 8.4 && s.image && s.image.medium; })
-                                        .sort(function() { return 0.5 - Math.random(); })
-                                        .slice(0, 4)
-                                        .map(function(s) {
-                                            var cleanSummary = (s.summary || '').replace(/<[^>]*>/g, '');
-                                            var genre = (s.genres && s.genres[0]) || t('Series');
-                                            var network = (s.network && s.network.name) || (s.webChannel && s.webChannel.name) || 'Streaming';
-                                            return {
-                                                title: s.name,
-                                                badge: genre + ' • ' + s.rating.average + '★',
-                                                service: t('Watch on %s', network),
-                                                app: 'netflix',
-                                                desc: cleanSummary || 'Critically acclaimed trending series.',
-                                                poster: s.image.medium,
-                                                color: '#0a84ff'
-                                            };
-                                        });
-                                    if (topShows.length === 4) {
-                                        badge.textContent = t('Live Popular Feed');
-                                        renderPicks(topShows);
-                                        return true;
-                                    }
-                                }
-                                return false;
-                            })
-                            .catch(function() { return false; });
-                    }
-                    return false;
-                })
-                .then(function(handled) {
-                    if (!handled) showCurated();
-                })
-                .catch(showCurated);
+        function renderCrypto(rows) {
+            var locale = LANG_LOCALES[currentLang()];
+            var twoDigits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+            coinEls.forEach(function(el) {
+                var row = arrFind(rows, function(r) { return r.symbol === el.getAttribute('data-symbol'); });
+                var pct = parseFloat(row.priceChangePercent);
+                el.querySelector('.coin-price').textContent = parseFloat(row.lastPrice).toLocaleString(locale, { style: 'currency', currency: 'USD' });
+                el.querySelector('.coin-change b').textContent = (pct < 0 ? '−' : '+') + Math.abs(pct).toLocaleString(locale, twoDigits) + '%';
+                el.className = pct < 0 ? 'coin down' : 'coin';
+            });
+            cryptoMarket.className = '';
         }
+
+        // candles: Binance klines, opening price at index 1 and closing price at index 4
+        function renderSpark(el, candles) {
+            var prices = [candles[0][1]].concat(candles.map(function(c) { return c[4]; })).map(parseFloat);
+            var min = Math.min.apply(null, prices);
+            var range = Math.max.apply(null, prices) - min || 1;
+            el.querySelector('polyline').setAttribute('points', prices.map(function(v, i) {
+                return (i * 120 / (prices.length - 1)).toFixed(1) + ',' + (38 - (v - min) * 36 / range).toFixed(1);
+            }).join(' '));
+        }
+
+        function getJson(url) {
+            return fetch(url).then(function(res) { return res.json(); });
+        }
+
+        function fetchCrypto() {
+            if (typeof fetch !== 'function' || document.hidden || screensaverOn) return;
+            var symbols = coinEls.map(function(el) { return el.getAttribute('data-symbol'); });
+            getJson(BINANCE + 'ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(symbols)))
+                .then(renderCrypto)
+                // Keep the last prices but dim them, so old numbers never pass for live ones.
+                .catch(function() { cryptoMarket.className = 'stale'; });
+
+            if (Date.now() - sparksAt < SPARK_REFRESH_MS) return;
+            Promise.all(coinEls.map(function(el, i) {
+                return getJson(BINANCE + 'klines?interval=1h&limit=24&symbol=' + symbols[i])
+                    .then(function(candles) { renderSpark(el, candles); });
+            })).then(function() { sparksAt = Date.now(); }).catch(function() {}); // retried on the next minute
+        }
+        document.addEventListener('visibilitychange', fetchCrypto);
 
         // --- Discover Installed Apps from LG webOS ---
         function addLaunchPoints(launchPoints) {
@@ -2099,12 +1518,8 @@
                     state.catalog.push({
                         id: appId,
                         title: lp.title || lp.id,
-                        tag: 'Installed App',
                         desc: lp.appDescription || ('Launch ' + (lp.title || lp.id) + ' natively on your LG TV.'),
-                        color: lp.iconColor || '#0a84ff',
-                        badge: (lp.title || 'APP').substring(0, 3).toUpperCase(),
-                        iconUrl: iconUrl,
-                        bg: 'linear-gradient(135deg, ' + (lp.iconColor || '#2a344a') + ', #101420)'
+                        iconUrl: iconUrl
                     });
                 }
             });
@@ -2191,14 +1606,8 @@
         var shelfEdit = null;
         var movingTileId = null;
         var pendingLaunch = null;
-        // Deep links: only these exact URL shapes may reach the Luna launch call (the
-        // legacy fallback below also interpolates them into a shell command).
-        var CONTENT_TARGET_RE = /^https:\/\/www\.youtube\.com\/tv\?v=[A-Za-z0-9_-]{6,15}$/;
-
-        function launchApp(appId, contentTarget) {
+        function launchApp(appId) {
             var launchParams = { id: appId };
-            if (contentTarget && CONTENT_TARGET_RE.test(contentTarget)) launchParams.params = { contentTarget: contentTarget };
-            else contentTarget = '';
             if (shelfEdit || pendingLaunch) return; // Ignore repeated remote presses while a request is pending.
             var app = arrFind(state.catalog, function(item) { return item.id === appId; });
             var title = app ? (devicePreset(app, state.hdmiDevices).title || app.title) : appId;
@@ -2264,7 +1673,41 @@
             } catch (e) { failure(e); }
         }
 
-        // --- Render App Shelf & Trending Row ---
+        // --- Render App Shelf & Hero ---
+        function appArtwork(app) {
+            var device = devicePreset(app, state.hdmiDevices);
+            var logo = device.logo || APP_LOGOS[app.id];
+            var shape = isHDMI(app) ? device.shape : app.shape;
+            var icon = document.createElement('div');
+            icon.className = 'app-icon';
+            if (APP_LOGOS[app.id] && app.color) icon.style.color = app.color;
+            if (!logo && shape) {
+                icon.innerHTML = deviceArtwork(shape);
+                return icon;
+            }
+            var fallback = document.createElement('span');
+            fallback.className = 'app-art-fallback';
+            fallback.textContent = device.title || app.title;
+            icon.appendChild(fallback);
+            if (logo || app.iconUrl) addTileImage(icon, logo ? 'assets/brands/' + logo + '.svg' : app.iconUrl, !!logo);
+            return icon;
+        }
+
+        var heroAppId = null;
+        function renderHero() {
+            var tiles = toArray(document.querySelectorAll('.app-tile'));
+            var tile = arrFind(tiles, function(el) { return el.dataset.id === heroAppId; }) || tiles[0];
+            if (!tile) return;
+            heroAppId = tile.dataset.id;
+            var app = arrFind(state.catalog, function(c) { return c.id === heroAppId; });
+            var heroIcon = document.getElementById('heroIcon');
+            heroIcon.innerHTML = '';
+            heroIcon.appendChild(appArtwork(app));
+            heroIcon.hidden = !(isHDMI(app) || app.shape || APP_LOGOS[app.id] || app.iconUrl);
+            document.getElementById('heroTitle').textContent = tile.dataset.title;
+            document.getElementById('heroDesc').textContent = t(tile.dataset.desc);
+        }
+
         function renderAppsShelf() {
             var grid = document.getElementById('appsGrid');
             grid.innerHTML = '';
@@ -2281,42 +1724,15 @@
                 btn.className = 'app-tile nav-item' + (movingTileId === app.id ? ' moving' : '');
                 if (shelfEdit) btn.setAttribute('aria-pressed', String(movingTileId === app.id));
                 btn.dataset.id = app.id;
-                btn.dataset.tag = app.tag;
                 btn.dataset.title = title;
                 btn.dataset.desc = device.title ? 'Play ' + device.title + ' on ' + app.title + '.' : app.desc;
                 btn.setAttribute('aria-label', title + (device.title ? ' — ' + app.title : ''));
-                btn.dataset.color = app.color;
-
-                var iconDiv = document.createElement('div');
-                iconDiv.className = 'app-icon';
-                iconDiv.style.background = app.bg || 'linear-gradient(135deg, #0a84ff, #0040a0)';
-                if (isHDMI(app)) {
-                    iconDiv.style.background = device.color;
-                    if (device.logo) {
-                        var fallback = document.createElement('span');
-                        fallback.className = 'app-art-fallback';
-                        fallback.textContent = device.title;
-                        iconDiv.appendChild(fallback);
-                        addTileImage(iconDiv, 'assets/brands/' + device.logo + '.svg', true);
-                    } else {
-                        iconDiv.innerHTML = deviceArtwork(device.shape);
-                    }
-                } else {
-                    var fallback = document.createElement('span');
-                    fallback.className = 'app-art-fallback';
-                    fallback.textContent = app.title;
-                    iconDiv.appendChild(fallback);
-                    var logo = APP_LOGOS[app.id];
-                    if (logo || app.iconUrl) {
-                        addTileImage(iconDiv, logo ? 'assets/brands/' + logo + '.svg' : app.iconUrl, !!logo);
-                    }
-                }
 
                 var labelDiv = document.createElement('div');
                 labelDiv.className = 'app-label';
                 labelDiv.textContent = title + (device.title ? ' · ' + app.title : '');
 
-                btn.appendChild(iconDiv);
+                btn.appendChild(appArtwork(app));
                 btn.appendChild(labelDiv);
 
                 btn.addEventListener('mouseenter', function() { setMainFocus(btn); });
@@ -2327,54 +1743,8 @@
                 grid.appendChild(btn);
             });
 
-            document.getElementById('shelfCountHint').textContent = shelfEdit ? (movingTileId ? t('← / → Move • OK Place • Back Cancel') : t('Select a tile • OK Pick up • Done to save')) : t('%s Apps • Instant Launch', favItems.length);
-            refreshMainNavList();
-        }
-
-        // Curated entries store 'Watch on X' in English; API-built ones are already localized.
-        function pickService(service) {
-            var m = /^Watch on (.+)$/.exec(service || '');
-            return m ? t('Watch on %s', m[1]) : t(service || '');
-        }
-
-        function renderPicks(picks) {
-            var grid = document.getElementById('picksGrid');
-            grid.innerHTML = '';
-
-            picks.forEach(function(pick) {
-                var card = document.createElement('div');
-                card.className = 'pick-card nav-item';
-                card.dataset.app = pick.app;
-                card.dataset.tag = pick.badge;
-                card.dataset.title = pick.title;
-                card.dataset.desc = pick.desc;
-                card.dataset.color = pick.color || '#0a84ff';
-
-                var poster = document.createElement('div');
-                poster.className = 'pick-poster';
-                // Poster URLs come from third-party APIs, so only plain https URLs may enter the CSS url().
-                if (pick.poster && /^https:\/\/[^\s"'()\\]+$/.test(pick.poster)) {
-                    poster.style.backgroundImage = "url('" + pick.poster + "')";
-                }
-
-                // Pick text comes from TMDB/TVMaze (TVMaze is community-edited), so it is set as text, never HTML.
-                var meta = document.createElement('div');
-                meta.className = 'pick-meta';
-                [['pick-badge', pick.badge], ['pick-title', pick.title], ['pick-service', pickService(pick.service)]].forEach(function(part) {
-                    var el = document.createElement('div');
-                    el.className = part[0];
-                    el.textContent = part[1];
-                    meta.appendChild(el);
-                });
-
-                card.appendChild(poster);
-                card.appendChild(meta);
-
-                card.addEventListener('mouseenter', function() { setMainFocus(card); });
-                card.addEventListener('click', function() { launchApp(pick.app, pick.contentTarget); });
-                grid.appendChild(card);
-            });
-
+            document.getElementById('shelfHint').textContent = shelfEdit ? (movingTileId ? t('← / → Move • OK Place • Back Cancel') : t('Select a tile • OK Pick up • Done to save')) : '';
+            renderHero();
             refreshMainNavList();
         }
 
@@ -2417,7 +1787,16 @@
         });
         document.getElementById('saveShelfOrder').addEventListener('click', function() { finishShelfEdit(true); });
         document.getElementById('cancelShelfOrder').addEventListener('click', function() { finishShelfEdit(false); });
-        toArray(document.querySelectorAll('#shelfEditActions button, #reorderShelfBtn')).forEach(function(button) {
+        document.getElementById('openBtn').addEventListener('click', function() { launchApp(heroAppId); });
+        document.getElementById('themeSwitch').addEventListener('click', function(e) {
+            var button = e.target.closest('button');
+            if (!button) return;
+            state.theme = button.dataset.theme;
+            localStorage.setItem('fmtv_theme', state.theme);
+            applyTheme();
+        });
+        // Tiles are not rendered yet: this covers the fixed buttons, tiles add their own.
+        toArray(document.querySelectorAll('.nav-item')).forEach(function(button) {
             button.addEventListener('mouseenter', function() { setMainFocus(button); });
         });
 
@@ -2427,11 +1806,6 @@
         var modalOpen = false;
         var modalNavItems = [];
         var modalIndex = 0;
-
-        var heroTag = document.getElementById('heroTag');
-        var heroTitle = document.getElementById('heroTitle');
-        var heroDesc = document.getElementById('heroDesc');
-        var ambientGlow = document.getElementById('ambientGlow');
 
         function refreshMainNavList() {
             mainNavItems = toArray(document.querySelectorAll(shelfEdit ? '.shelf-wrapper .nav-item' : '.nav-item')).filter(function(el) { return el.offsetParent !== null; });
@@ -2453,20 +1827,16 @@
             item.focus({ preventScroll: true });
             curIndex = mainNavItems.indexOf(item);
 
-            heroTag.textContent = t(item.dataset.tag || 'Selection');
-            heroTitle.textContent = t(item.dataset.title || '');
-            heroDesc.textContent = t(item.dataset.desc || '');
-
-            var color = item.dataset.color || '#0a84ff';
-            if (state.perfMode !== 'high') {
-                ambientGlow.style.background = 'radial-gradient(circle, ' + color + '35 0%, rgba(0,0,0,0) 70%)';
+            if (item.dataset.id && item.dataset.id !== heroAppId) {
+                heroAppId = item.dataset.id;
+                renderHero();
             }
         }
 
         // Geometric (position-based) focus movement for Up/Down: finds the nearest
         // nav-item strictly above/below the current one, weighted toward the same
         // horizontal column. This replaces hand-tuned index arithmetic that broke
-        // every time a row was added/removed (header -> apps -> tabs -> picks).
+        // every time a row was added/removed.
         function moveFocusVertical(dir) {
             var current = mainNavItems[curIndex];
             if (!current) return;
@@ -2481,19 +1851,14 @@
                 var x = r.left + r.width / 2;
                 var y = r.top + r.height / 2;
                 var dy = (y - curY) * dir;
-                // Threshold well above the focus hover-lift (tiles/cards shift up to ~6px on
-                // focus via translateY), otherwise that lift alone makes a same-row neighbor
-                // look like it's "below" and Down/Up never leaves the row.
+                // Threshold above the lift of a tile being moved, so same-row neighbors never count.
                 if (dy <= 24) return; // must actually be in the requested direction, a full row away
                 candidates.push({ idx: idx, dy: dy, dx: Math.abs(x - curX) });
             });
             if (!candidates.length) return;
 
             // Snap to the nearest row first (smallest dy), then pick whichever item in
-            // that row is best horizontally aligned. Scoring dy+dx together var a
-            // far-but-aligned row (e.g. a full-width picks grid) outscore a narrow row
-            // sitting right in between (e.g. the Movies/Shows tabs), which skipped it
-            // entirely - rows must win on distance first, alignment only breaks ties.
+            // that row is best horizontally aligned: rows win on distance, alignment breaks ties.
             var minDy = Math.min.apply(null, candidates.map(function(c) { return c.dy; }));
             var nearestRow = candidates.filter(function(c) { return c.dy <= minDy + 40; });
             nearestRow.sort(function(a, b) { return a.dx - b.dx; });
@@ -2514,13 +1879,10 @@
             tempDevices = shallowClone(state.hdmiDevices);
             renderHDMIOptions();
             document.getElementById('cfgCity').value = state.city;
-            document.getElementById('cfgTheme').value = state.theme;
             document.getElementById('cfgClockFormat').value = state.clockFormat;
-            document.getElementById('cfgPerfMode').value = state.perfMode;
             document.getElementById('cfgIpLocate').value = state.ipLocate;
             document.getElementById('cfgLang').value = state.lang;
             document.getElementById('cfgTextSize').value = state.textSize;
-            document.getElementById('cfgTmdbKey').value = state.tmdbKey;
 
             renderAppSelectorGrid();
             settingsModal.classList.add('active');
@@ -2602,32 +1964,9 @@
         }
 
         document.getElementById('customizeBtn').addEventListener('click', openSettingsModal);
-        document.getElementById('customizeBtn').addEventListener('mouseenter', function() {
-            setMainFocus(document.getElementById('customizeBtn'));
-        });
         document.getElementById('weatherWidget').addEventListener('click', function() {
             openDrawer();
             fetchWeather();
-        });
-        document.getElementById('weatherWidget').addEventListener('mouseenter', function() {
-            setMainFocus(document.getElementById('weatherWidget'));
-        });
-
-        // --- Trending Tabs: Movies / Shows ---
-        function switchPicksTab(tab) {
-            if (state.picksTab === tab) return;
-            state.picksTab = tab;
-            document.getElementById('tabMovies').classList.toggle('active', tab === 'movies');
-            document.getElementById('tabShows').classList.toggle('active', tab === 'shows');
-            fetchTrendingPicks();
-        }
-        document.getElementById('tabMovies').addEventListener('click', function() { switchPicksTab('movies'); });
-        document.getElementById('tabShows').addEventListener('click', function() { switchPicksTab('shows'); });
-        document.getElementById('tabMovies').addEventListener('mouseenter', function() {
-            setMainFocus(document.getElementById('tabMovies'));
-        });
-        document.getElementById('tabShows').addEventListener('mouseenter', function() {
-            setMainFocus(document.getElementById('tabShows'));
         });
 
         // --- Weather & Sun Drawer ---
@@ -2636,9 +1975,6 @@
         var drawerOpen = false;
 
         function renderDrawerForecast() {
-            document.getElementById('drawerIcon').textContent = document.getElementById('weatherIcon').textContent;
-            document.getElementById('drawerTemp').textContent = document.getElementById('weatherText').textContent;
-            document.getElementById('drawerCityLabel').textContent = document.getElementById('weatherSub').textContent;
             document.getElementById('drawerSunrise').textContent = state.sunrise || '--:--';
             document.getElementById('drawerSunset').textContent = state.sunset || '--:--';
 
@@ -2701,6 +2037,7 @@
             screensaverOn = false;
             screensaverOverlay.classList.remove('active');
             clearInterval(pixelShiftTimer);
+            fetchCrypto();
         }
 
         function markActivity() {
@@ -2722,13 +2059,10 @@
             tempDevices = {};
             renderHDMIOptions();
             document.getElementById('cfgCity').value = '';
-            document.getElementById('cfgTheme').value = 'auto';
             document.getElementById('cfgClockFormat').value = '24h';
-            document.getElementById('cfgPerfMode').value = 'standard';
             document.getElementById('cfgIpLocate').value = 'off';
             document.getElementById('cfgLang').value = 'auto';
             document.getElementById('cfgTextSize').value = 'normal';
-            document.getElementById('cfgTmdbKey').value = '';
             renderAppSelectorGrid();
             refreshModalNavList();
             showToast(t('Defaults restored'));
@@ -2739,32 +2073,24 @@
             state.hdmiDevices = shallowClone(tempDevices);
             localStorage.setItem('fmtv_hdmi_devices', JSON.stringify(state.hdmiDevices));
             state.city = document.getElementById('cfgCity').value.trim();
-            state.theme = document.getElementById('cfgTheme').value;
             state.clockFormat = document.getElementById('cfgClockFormat').value;
-            state.perfMode = document.getElementById('cfgPerfMode').value;
             state.ipLocate = document.getElementById('cfgIpLocate').value;
             state.lang = document.getElementById('cfgLang').value;
             state.textSize = document.getElementById('cfgTextSize').value;
-            state.tmdbKey = document.getElementById('cfgTmdbKey').value.trim();
 
             localStorage.setItem('fmtv_favorites', JSON.stringify(state.favorites));
             localStorage.setItem('fmtv_city', state.city);
-            localStorage.setItem('fmtv_theme', state.theme);
             localStorage.setItem('fmtv_clock_format', state.clockFormat);
-            localStorage.setItem('fmtv_perf_mode', state.perfMode);
             localStorage.setItem('fmtv_ip_locate', state.ipLocate);
             localStorage.setItem('fmtv_lang', state.lang);
             localStorage.setItem('fmtv_text_size', state.textSize);
-            localStorage.setItem('fmtv_tmdb_key', state.tmdbKey);
 
             applyStaticTranslations();
-            applyPerfMode();
             applyTextSize();
             renderAppsShelf();
-            applyTheme();
             updateClock();
             fetchWeather();
-            fetchTrendingPicks();
+            fetchCrypto();
             closeSettingsModal();
             showToast(t('Saved & Applied!'));
         });
@@ -2870,20 +2196,15 @@
         // --- Boot Sequence ---
         document.getElementById('appVersion').textContent = 'Free My TV v' + APP_VERSION;
         applyStaticTranslations();
-        applyPerfMode();
         applyTextSize();
         renderAppsShelf();
-        renderPicks(FALLBACK_MOVIES);
         applyTheme();
         fetchWeather();
-        fetchTrendingPicks();
+        fetchCrypto();
         discoverTVApps();
-        // Refresh weather & picks every 30 mins
         setInterval(fetchWeather, 30 * 60 * 1000);
-        setInterval(fetchTrendingPicks, 60 * 60 * 1000);
-        setTimeout(function() {
-            document.body.classList.add('theme-ready');
-        }, 150);
+        setInterval(fetchCrypto, 60 * 1000);
+        setInterval(applyTheme, 60 * 1000);
     </script>
 </body>
 </html>

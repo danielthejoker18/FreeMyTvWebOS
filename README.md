@@ -6,7 +6,7 @@
 
 **A fast, ad-free 60fps home screen for LG Smart TVs.**
 
-The streaming apps you actually use on a frosted glass shelf, live weather that follows the sunset, and trending cinema picks.<br>
+The streaming apps you actually use on a clean shelf, live weather, crypto prices, and a light or dark theme that follows the sun.<br>
 Open source. Zero ads. 100% Onboard. No root required.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0a84ff.svg)](LICENSE)
@@ -20,7 +20,7 @@ Open source. Zero ads. 100% Onboard. No root required.
 
 <br>
 
-<img src="docs/assets/preview.png" width="900" alt="Free My TV on LG webOS: Frosted glass app shelf, dynamic hero preview, live weather, and trending movies">
+<img src="docs/assets/preview.png" width="900" alt="Free My TV on LG webOS: app shelf, highlighted app, live weather and crypto market in the dark theme">
 
 </div>
 
@@ -28,9 +28,9 @@ Open source. Zero ads. 100% Onboard. No root required.
 <details>
 <summary><b>More screenshots</b> (rendered from the app in a desktop browser at 1920×1080)</summary>
 <br>
-<img src="docs/assets/screenshot-customize.png" width="440" alt="Customize modal: shelf apps, HDMI devices, theme, clock, language and TMDB key">
+<img src="docs/assets/screenshot-customize.png" width="440" alt="Customize modal: shelf apps, HDMI devices, city, clock and language">
 <img src="docs/assets/screenshot-weather.png" width="440" alt="Weather and sun drawer with hourly forecast, sunrise and sunset">
-<img src="docs/assets/screenshot-pt-br.png" width="440" alt="Free My TV in Brazilian Portuguese">
+<img src="docs/assets/screenshot-pt-br.png" width="440" alt="Free My TV in Brazilian Portuguese, light theme">
 </details>
 
 ---
@@ -49,11 +49,11 @@ Modern LG webOS (especially webOS 6, 22, 23, and 24) replaced the classic, snapp
 ## ✨ What You Get
 
 - **🚫 Zero Ads. Ever.** No sponsored rows, no banner promos, no shopping widgets.
-- **🧊 Frosted Glass App Shelf.** Your favorite streaming apps and HDMI inputs front-and-center, launching natively in ~100ms via the webOS Luna bus.
+- **📺 Clean App Shelf.** Your favorite streaming apps and HDMI inputs front-and-center, launching natively in ~100ms via the webOS Luna bus. Flat design: no blur, glow or animations to slow the TV down.
 - **⚙️ On-Screen Shelf Customizer.** Automatically detects installed apps on your LG TV so you can toggle which ones appear on your shelf using your remote.
-- **🌅 Dynamic Sunset & OLED Themes.** Connects to Open-Meteo to show live local weather and automatically shifts your background from *Daylight Blue* to *Sunset Amber* to *Deep Midnight* (plus a *Pure OLED Black* mode).
-- **🎬 Movies & Shows Trending Tabs.** Separate tabs for trending movies and TV shows—TMDB-ranked with your optional key, or our built-in zero-key live feed (TVMaze for Shows, curated picks for Movies).
-- **🌤️ Weather & Sun Drawer.** Click the weather widget for an hourly forecast and exact sunrise/sunset times, powered by Open-Meteo.
+- **🌗 Light, Dark or Auto.** Switch at the top of the home screen. Auto uses the light theme from sunrise to sunset in your city, and the dark one at night.
+- **🌤️ Weather & Sun Drawer.** Click the temperature for an hourly forecast and exact sunrise/sunset times, powered by Open-Meteo.
+- **📈 Crypto Market.** BTC, SOL, ETH and BNB in US dollars (USDT pairs) with the 24h change and a 24h chart. Prices refresh every minute and charts every 15 minutes from Binance's public market data. No key needed.
 - **🌍 Multi-Language.** English, Português (Brasil), Español, Deutsch and Français, following your TV's language or picked in Customize → Language.
 - **🌑 OLED-Safe Idle Screensaver.** A pure-black floating clock kicks in after a few minutes idle and gently shifts position to avoid burn-in—dismissed by any key or remote movement.
 - **🎮 Full Magic Remote & D-Pad Support.** Point and click with the LG Magic Remote cursor, or fly across tiles with the directional arrow keys and scroll wheel.
@@ -69,7 +69,7 @@ Modern LG webOS (especially webOS 6, 22, 23, and 24) replaced the classic, snapp
 | **Sponsored Ads & Banners** | ❌ 70%+ of screen real estate | ✅ **0% (Completely Ad-Free)** |
 | **Cold Load Time** | ❌ 3.5 – 5.0 seconds | ✅ **< 0.2 seconds** |
 | **Frame Rate** | ❌ Frequent UI frame drops | ✅ **Locked 60 FPS** |
-| **OLED Burn-in Friendly** | ❌ Bright static ad banners | ✅ **Dark Glass & Pure OLED Mode** |
+| **OLED Burn-in Friendly** | ❌ Bright static ad banners | ✅ **Dark Theme & Black Screensaver** |
 | **PC Required After Install** | N/A | ✅ **No (Runs 100% Onboard)** |
 | **Root Required** | N/A | ✅ **No (Official Dev Mode)** |
 
@@ -129,26 +129,23 @@ python scripts/install.py
 
 ## ⚙️ Make It Yours (On-TV Customization)
 
-Click the **⚙️ Customize** button in the top-right corner of the dashboard using your remote:
+Two small icons at the top of the home screen open **Reorder** (arrows) and **Customize** (sliders); their names appear when you focus them.
 
-Choose **Reorder** on the main shelf. Select a tile and press OK to pick it up, use Left/Right to move it, then OK to place it. Choose **Done** to save. Back or Cancel discards changes.
+In **Reorder**, select a tile and press OK to pick it up, use Left/Right to move it, then OK to place it. Choose **Done** to save. Back or Cancel discards changes.
 
 Launch messages use the app or console name and report unavailable apps, failures, or no response after eight seconds. Repeated presses are ignored while a launch is pending; browser previews explain that launching requires an LG TV.
 
 Under **HDMI Devices**, press a port to cycle through HDMI, PS5, PS4, Xbox, Nintendo Switch, and Gaming PC, then choose **Save & Apply**. These are manual, per-port choices; connected consoles are not automatically detected. The tile keeps launching the same HDMI input. Cancel discards pending changes, and Reset Defaults clears device choices when saved.
 
-The shelf displays larger artwork with bundled brand logos for PS5, PS4, Xbox, Nintendo Switch, and the streaming apps in the default catalog (including Netflix). These logos work offline. Other installed apps use icons supplied by webOS when accessible; missing or unreadable icons fall back to a readable app name.
+The shelf displays bundled brand logos for PS5, PS4, Xbox, Nintendo Switch, and the streaming apps in the default catalog (including Netflix). These logos work offline. Other installed apps use icons supplied by webOS when accessible; missing or unreadable icons fall back to a readable app name.
 
 Some newer webOS releases block Developer Mode apps from listing installed apps. On those TVs, a one-time on-screen prompt asks to allow Free My TV; accept it so your installed apps appear in Customize.
 
 | Setting | What It Does |
 |---|---|
-| **App Shelf Selector** | Auto-discovers apps installed on your TV (`listLaunchPoints`) so you can pick up to 8 favorites for your glass dock. |
-| **City Name** | Type any city (e.g., `São Paulo`, `Lisbon`, `New York`) for live Open-Meteo weather and accurate local sunset times, or leave blank for automatic IP geolocation. |
-| **Theme Mode** | Choose `Auto (Follows Sunset)`, `Deep Midnight`, `Pure OLED Black`, or `Daylight Blue`. |
+| **App Shelf Selector** | Auto-discovers apps installed on your TV (`listLaunchPoints`) so you can pick up to 8 favorites for your shelf. |
+| **City Name** | Type any city (e.g., `São Paulo`, `Lisbon`, `New York`) for live Open-Meteo weather and accurate local sunset times, or leave blank for the default, Aparecida de Goiânia (or your approximate location, if *Auto-locate by IP* is on). |
 | **Clock Format** | Toggle between `24-Hour (20:30)` and `12-Hour (8:30 PM)` display. |
-| **Performance Mode** | Choose between `Standard (Glass & Glow)` and `High Performance (60 FPS Boost)` to disable heavy backdrop filters on resource-constrained TVs. |
-| **TMDB API Key** | Paste a free [TMDB API Key](https://www.themoviedb.org/settings/api) for live weekly trending movies & shows, or leave empty to use the built-in zero-key live popular feed. |
 
 ---
 
@@ -169,10 +166,9 @@ See the full [ROADMAP.md](ROADMAP.md) for detailed technical specifications.
 
 | Service | Purpose | When |
 |---|---|---|
-| Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Weather, sunrise/sunset, city lookup | Always (uses your city, or São Paulo by default) |
+| Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Weather, sunrise/sunset, city lookup | Always (uses your city, or Aparecida de Goiânia by default) |
+| Binance (`data-api.binance.vision`) | BTC, SOL, ETH and BNB prices and 24h charts | Every minute (charts: every 15) while the home screen is visible |
 | ipapi.co | Approximate location from your public IP | **Only if enabled** in Customize → *Auto-locate by IP* |
-| TVMaze (`api.tvmaze.com`) | Zero-key trending shows | Shows tab without a TMDB key |
-| TMDB (`api.themoviedb.org`) | Trending movies/shows | Only with your key. v3 keys only work as a URL query parameter; prefer the v4 token (sent as a header). The key is stored in plain text in the TV's `localStorage` |
 
 No telemetry, no ads, no other destinations.
 
@@ -184,7 +180,7 @@ No telemetry, no ads, no other destinations.
 free-my-webos/
 ├── app/
 │   ├── appinfo.json       # webOS package manifest & permissions
-│   ├── index.html         # Self-contained 60fps Glass UI, Weather, TMDB & Luna bridge
+│   ├── index.html         # Self-contained 60fps UI, weather, crypto & Luna bridge
 │   ├── webOSTV.js         # Official LG webOS JavaScript service library
 │   └── assets/            # App icons & splash screens
 ├── dist/
@@ -204,7 +200,7 @@ free-my-webos/
 
 - Inspired by [simbasjungles/free-my-tv](https://github.com/simbasjungles/free-my-tv) (for Google TV).
 - Built for the [webOS Homebrew](https://webosbrew.org/) and LG TV community.
-- Weather data by [Open-Meteo](https://open-meteo.com/) · Movie metadata by [TMDB](https://www.themoviedb.org/) & [TVMaze](https://www.tvmaze.com/).
+- Weather data by [Open-Meteo](https://open-meteo.com/) · Crypto prices by [Binance](https://www.binance.com/).
 
 Released under the [MIT License](LICENSE). Fork it, vibe code it, make your TV yours.
 
@@ -219,7 +215,7 @@ Released under the [MIT License](LICENSE). Fork it, vibe code it, make your TV y
 
 **Uma home screen rápida, sem anúncios e a 60fps para Smart TVs LG.**
 
-Os apps de streaming que você realmente usa em uma prateleira de vidro fosco, previsão do tempo ao vivo que acompanha o pôr do sol, e sugestões de filmes e séries em alta.<br>
+Os apps de streaming que você realmente usa em uma prateleira limpa, clima ao vivo, cotação de criptomoedas e tema claro ou escuro que acompanha o sol.<br>
 Código aberto. Zero anúncios. 100% independente na TV. Sem necessidade de root.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0a84ff.svg)](LICENSE)
@@ -233,7 +229,7 @@ Código aberto. Zero anúncios. 100% independente na TV. Sem necessidade de root
 
 <br>
 
-<img src="docs/assets/preview.png" width="900" alt="Free My TV no LG webOS: prateleira de apps em vidro fosco, preview dinâmico, clima ao vivo e filmes em alta">
+<img src="docs/assets/preview.png" width="900" alt="Free My TV no LG webOS: prateleira de apps, app em destaque, clima ao vivo e mercado cripto no tema escuro">
 
 </div>
 
@@ -253,11 +249,11 @@ O webOS moderno da LG (especialmente webOS 6, 22, 23 e 24) substituiu a clássic
 ## ✨ O Que Você Ganha
 
 - **🚫 Zero Anúncios. Nunca.** Sem linhas patrocinadas, sem banners promocionais, sem widgets de compras.
-- **🧊 Prateleira de Apps em Vidro Fosco.** Seus apps de streaming e entradas HDMI favoritos em destaque, abrindo nativamente em ~100ms via o barramento Luna do webOS.
+- **📺 Prateleira de Apps Limpa.** Seus apps de streaming e entradas HDMI favoritos em destaque, abrindo nativamente em ~100ms via o barramento Luna do webOS. Design plano: sem desfoque, brilho ou animações que pesem na TV.
 - **⚙️ Personalizador de Prateleira na Tela.** Detecta automaticamente os apps instalados na sua TV LG para você escolher quais aparecem na prateleira usando o controle remoto.
-- **🌅 Temas Dinâmicos de Pôr do Sol e OLED.** Conecta ao Open-Meteo para mostrar o clima local ao vivo e muda automaticamente o fundo de *Azul Diurno* para *Âmbar do Pôr do Sol* até *Meia-Noite Profunda* (além de um modo *Preto OLED Puro*).
-- **🎬 Abas de Filmes e Séries em Alta.** Abas separadas para filmes e séries em alta — ranqueadas pelo TMDB com sua chave opcional, ou nosso feed ao vivo sem chave (TVMaze para séries, curadoria para filmes).
-- **🌤️ Gaveta de Clima e Sol.** Clique no widget de clima para ver a previsão hora a hora e os horários exatos de nascer/pôr do sol, via Open-Meteo.
+- **🌗 Claro, Escuro ou Auto.** Troque no topo da tela inicial. O Auto usa o tema claro do nascer ao pôr do sol da sua cidade, e o escuro à noite.
+- **🌤️ Gaveta de Clima e Sol.** Clique na temperatura para ver a previsão hora a hora e os horários exatos de nascer/pôr do sol, via Open-Meteo.
+- **📈 Mercado Cripto.** BTC, SOL, ETH e BNB em dólar (pares USDT) com a variação e o gráfico de 24h. Os preços atualizam a cada minuto e os gráficos a cada 15 minutos pelos dados públicos da Binance. Sem chave.
 - **🌍 Multi-idioma.** English, Português (Brasil), Español, Deutsch e Français, seguindo o idioma da TV ou escolhido em Personalizar → Language.
 - **🌑 Screensaver Seguro para OLED.** Um relógio flutuante em tela totalmente preta aparece após alguns minutos parado e muda de posição aos poucos para evitar marcação de imagem — some com qualquer tecla ou movimento do controle.
 - **🎮 Suporte Completo ao Magic Remote e D-Pad.** Aponte e clique com o cursor do Magic Remote da LG, ou navegue pelos cards com as setas direcionais e a roda de rolagem.
@@ -273,7 +269,7 @@ O webOS moderno da LG (especialmente webOS 6, 22, 23 e 24) substituiu a clássic
 | **Anúncios e Banners Patrocinados** | ❌ Mais de 70% da tela | ✅ **0% (Totalmente Sem Anúncios)** |
 | **Tempo de Carregamento Frio** | ❌ 3,5 a 5,0 segundos | ✅ **< 0,2 segundos** |
 | **Taxa de Quadros** | ❌ Quedas de frame frequentes | ✅ **60 FPS Travados** |
-| **Amigável contra Burn-in de OLED** | ❌ Banners de anúncio estáticos e claros | ✅ **Vidro Escuro e Modo OLED Puro** |
+| **Amigável contra Burn-in de OLED** | ❌ Banners de anúncio estáticos e claros | ✅ **Tema Escuro e Protetor de Tela Preto** |
 | **PC Necessário Após a Instalação** | N/A | ✅ **Não (Roda 100% na TV)** |
 | **Root Necessário** | N/A | ✅ **Não (Dev Mode Oficial)** |
 
@@ -333,16 +329,13 @@ python scripts/install.py
 
 ## ⚙️ Deixe do Seu Jeito (Personalização na TV)
 
-Clique no botão **⚙️ Customize** no canto superior direito do painel usando o controle remoto:
+Dois ícones no topo da tela inicial abrem **Reordenar** (setas) e **Personalizar** (controles deslizantes); o nome aparece quando você foca neles.
 
 | Configuração | O Que Faz |
 |---|---|
-| **Seletor de Prateleira de Apps** | Descobre automaticamente os apps instalados na sua TV (`listLaunchPoints`) para você escolher até 8 favoritos para sua prateleira de vidro. |
-| **Nome da Cidade** | Digite qualquer cidade (ex.: `São Paulo`, `Lisboa`, `Nova York`) para clima ao vivo via Open-Meteo e horários precisos de pôr do sol, ou deixe em branco para geolocalização automática por IP. |
-| **Modo de Tema** | Escolha entre `Automático (Segue o Pôr do Sol)`, `Meia-Noite Profunda`, `Preto OLED Puro`, ou `Azul Diurno`. |
+| **Seletor de Prateleira de Apps** | Descobre automaticamente os apps instalados na sua TV (`listLaunchPoints`) para você escolher até 8 favoritos para sua prateleira. |
+| **Nome da Cidade** | Digite qualquer cidade (ex.: `São Paulo`, `Lisboa`, `Nova York`) para clima ao vivo via Open-Meteo e horários precisos de pôr do sol, ou deixe em branco para usar o padrão, Aparecida de Goiânia (ou sua localização aproximada, se *Localizar por IP* estiver ligado). |
 | **Formato do Relógio** | Alterne entre exibição em `24 Horas (20:30)` ou `12 Horas (8:30 PM)`. |
-| **Modo de Performance** | Escolha entre `Padrão (Vidro & Brilho)` ou `Alta Performance (60 FPS Boost)` para desativar filtros pesados de desfoque em TVs mais modestas. |
-| **Chave da API do TMDB** | Cole uma [chave gratuita da API do TMDB](https://www.themoviedb.org/settings/api) para ver filmes e séries em alta da semana ao vivo, ou deixe em branco para usar o feed ao vivo popular embutido (sem necessidade de chave). |
 
 ---
 
@@ -363,10 +356,9 @@ Veja o [ROADMAP.md](ROADMAP.md) completo para as especificações técnicas deta
 
 | Serviço | Para quê | Quando |
 |---|---|---|
-| Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Clima, nascer/pôr do sol e busca da cidade | Sempre (usa sua cidade ou São Paulo por padrão) |
+| Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) | Clima, nascer/pôr do sol e busca da cidade | Sempre (usa sua cidade ou Aparecida de Goiânia por padrão) |
+| Binance (`data-api.binance.vision`) | Cotação e gráfico de 24h de BTC, SOL, ETH e BNB | A cada minuto (gráficos: a cada 15) com a tela inicial visível |
 | ipapi.co | Localização aproximada pelo seu IP público | **Só se ativado** em Personalizar → *Auto-locate by IP* |
-| TVMaze (`api.tvmaze.com`) | Séries em alta sem chave | Aba Shows sem chave TMDB |
-| TMDB (`api.themoviedb.org`) | Filmes/séries em alta | Só com a sua chave. Chaves v3 só funcionam na query string da URL; prefira o token v4 (enviado em cabeçalho). A chave fica em texto simples no `localStorage` da TV |
 
 Sem telemetria, sem anúncios, sem outros destinos.
 
@@ -378,7 +370,7 @@ Sem telemetria, sem anúncios, sem outros destinos.
 free-my-webos/
 ├── app/
 │   ├── appinfo.json       # Manifesto do pacote webOS e permissões
-│   ├── index.html         # UI de vidro 60fps autocontida, clima, TMDB e ponte com o Luna
+│   ├── index.html         # UI 60fps autocontida, clima, cripto e ponte com o Luna
 │   ├── webOSTV.js         # Biblioteca oficial de serviços JavaScript do LG webOS
 │   └── assets/            # Ícones e telas de splash do app
 ├── dist/
@@ -398,6 +390,6 @@ free-my-webos/
 
 - Inspirado por [simbasjungles/free-my-tv](https://github.com/simbasjungles/free-my-tv) (para Google TV).
 - Feito para a comunidade [webOS Homebrew](https://webosbrew.org/) e de TVs LG.
-- Dados de clima por [Open-Meteo](https://open-meteo.com/) · Metadados de filmes por [TMDB](https://www.themoviedb.org/) & [TVMaze](https://www.tvmaze.com/).
+- Dados de clima por [Open-Meteo](https://open-meteo.com/) · Cotações por [Binance](https://www.binance.com/).
 
 Lançado sob a [Licença MIT](LICENSE). Faça um fork, modifique como quiser, deixe a TV do seu jeito.
